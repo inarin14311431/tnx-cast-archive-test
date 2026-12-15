@@ -62,3 +62,11 @@ test("classic sheet routes loaded records through the DOM-free normalization bou
   assert.doesNotMatch(sheetSource, /function normalizeSkill\s*\(/);
   assert.doesNotMatch(sheetSource, /function normalizeOutfit\s*\(/);
 });
+
+test("classic sheet replaces itself with the view page only when no owned cast was found", () => {
+  const message = sheetSource.match(/const CAST_NOT_OWNED_MESSAGE = "([^"]+)"/)?.[1];
+  assert.ok(message);
+  assert.ok(loadSource.includes(`if (!data) throw new Error("${message}")`), "sheet.js and loadSheetBundle must agree on the not-found message");
+  assert.match(sheetSource, /if \(error\?\.message === CAST_NOT_OWNED_MESSAGE\) \{[^}]*location\.replace\(`\.\/cast\.html\?id=\$\{encodeURIComponent\(publicId\)\}`\);\s*return;/);
+  assert.match(sheetSource, /if \(loadError\) throw loadError;/);
+});
