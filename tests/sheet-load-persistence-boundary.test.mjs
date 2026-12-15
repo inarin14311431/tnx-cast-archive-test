@@ -70,3 +70,10 @@ test("classic sheet replaces itself with the view page only when no owned cast w
   assert.match(sheetSource, /if \(error\?\.message === CAST_NOT_OWNED_MESSAGE\) \{[^}]*location\.replace\(`\.\/cast\.html\?id=\$\{encodeURIComponent\(publicId\)\}`\);\s*return;/);
   assert.match(sheetSource, /if \(loadError\) throw loadError;/);
 });
+
+test("mobile sheet replaces itself with the mobile view page when no owned cast was found", async () => {
+  const mobile = await readFile(new URL("../js/sheet-mobile.js", import.meta.url), "utf8");
+  const runtime = await readFile(new URL("../js/sheet-mobile-runtime.js", import.meta.url), "utf8");
+  assert.match(mobile, /if \(!context\.character\) \{[^}]*location\.replace\(`\$\{SITE_BASE_PATH\}cast\.html\?id=\$\{encodeURIComponent\(context\.publicId\)\}&mobile=1`\);\s*return;/);
+  assert.match(runtime, /if \(error\) throw error;\s*return \{ user, character: data \|\| null, publicId \}/);
+});
