@@ -68,7 +68,7 @@ test("unsaved changes guard internal links and bfcache restore", async () => {
 });
 
 test("a timed-out first save tells the user to check the cast list, not to reload", async () => {
-  const { formatSheetPersistenceError, NEW_CAST_SAVE_TIMEOUT_MESSAGE } = await import("../js/sheet-error-message.js");
+  const { formatSheetPersistenceError, NEW_CAST_SAVE_TIMEOUT_MESSAGE, EXISTING_CAST_SAVE_TIMEOUT_MESSAGE } = await import("../js/sheet-error-message.js");
   const shown = formatSheetPersistenceError(NEW_CAST_SAVE_TIMEOUT_MESSAGE, { operation: "save" });
   assert.equal(shown, NEW_CAST_SAVE_TIMEOUT_MESSAGE);
   assert.match(shown, /保存できたか不明です。キャスト一覧に作成されていないか確認してから保存し直してください/);
@@ -76,7 +76,10 @@ test("a timed-out first save tells the user to check the cast list, not to reloa
 
   const source = await read("../js/sheet-save-persistence.js");
   assert.match(source, /characterId \? EXISTING_CAST_SAVE_TIMEOUT_MESSAGE : NEW_CAST_SAVE_TIMEOUT_MESSAGE/);
-  assert.match(source, /EXISTING_CAST_SAVE_TIMEOUT_MESSAGE = "保存がタイムアウトしました。保存できたか不明なため、再読み込みして内容を確認してください。"/);
+  assert.equal(
+    formatSheetPersistenceError(EXISTING_CAST_SAVE_TIMEOUT_MESSAGE, { operation: "save" }),
+    "保存がタイムアウトしました。保存できたか不明なため、再読み込みして内容を確認してください。"
+  );
 });
 
 test("accepting the link confirm silences beforeunload for that navigation only; declining keeps it", async t => {
