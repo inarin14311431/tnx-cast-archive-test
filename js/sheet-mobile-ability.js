@@ -1,7 +1,12 @@
 import { supabase } from "./supabase-client.js";
 import { getMobileEditorContext } from "./sheet-mobile-runtime.js?v=7e020e46";
 import { STYLE_DATA, UTSUWA_ATTRIBUTES } from "./style-data.js";
-import { calculateCombatSpeed } from "./sheet-ability-calculation.js?v=a8512744";
+import {
+  ABILITY_MODIFIER_MAX,
+  ABILITY_VALUE_MAX,
+  calculateCombatSpeed,
+  clampInteger
+} from "./sheet-ability-calculation.js?v=15c61eaf";
 const ABILITIES = [
   ["reason", "理性", "REASON"],
   ["passion", "感情", "PASSION"],
@@ -62,21 +67,26 @@ function normalizeAbilityState() {
   for (const [key] of ABILITIES) {
     const abilityBase = styleBaseline(key),
       controlBase = styleBaseline(key, true),
-      abilityGrowth = Math.max(0, num(character[`${key}_growth`] ?? num(character[`${key}_base`]) - abilityBase)),
-      controlGrowth = Math.max(
+      abilityGrowth = clampInteger(character[`${key}_growth`] ?? num(character[`${key}_base`]) - abilityBase, 0, ABILITY_VALUE_MAX),
+      controlGrowth = clampInteger(
+        character[`${key}_control_growth`] ?? num(character[`${key}_control_base`]) - controlBase,
         0,
-        num(character[`${key}_control_growth`] ?? num(character[`${key}_control_base`]) - controlBase)
+        ABILITY_VALUE_MAX
       );
     character[`${key}_growth`] = abilityGrowth;
     character[`${key}_base`] = abilityBase + abilityGrowth;
+    character[`${key}_gear`] = clampInteger(character[`${key}_gear`], -ABILITY_MODIFIER_MAX, ABILITY_MODIFIER_MAX);
+    character[`${key}_manual`] = clampInteger(character[`${key}_manual`], -ABILITY_MODIFIER_MAX, ABILITY_MODIFIER_MAX);
     character[`${key}_value`] =
-      character[`${key}_base`] + num(character[`${key}_gear`]) + num(character[`${key}_manual`]);
+      character[`${key}_base`] + character[`${key}_gear`] + character[`${key}_manual`];
     character[`${key}_control_growth`] = controlGrowth;
     character[`${key}_control_base`] = controlBase + controlGrowth;
+    character[`${key}_control_gear`] = clampInteger(character[`${key}_control_gear`], -ABILITY_MODIFIER_MAX, ABILITY_MODIFIER_MAX);
+    character[`${key}_control_manual`] = clampInteger(character[`${key}_control_manual`], -ABILITY_MODIFIER_MAX, ABILITY_MODIFIER_MAX);
     character[`${key}_control`] =
       character[`${key}_control_base`] +
-      num(character[`${key}_control_gear`]) +
-      num(character[`${key}_control_manual`]);
+      character[`${key}_control_gear`] +
+      character[`${key}_control_manual`];
   }
 }
 function csModifier() {

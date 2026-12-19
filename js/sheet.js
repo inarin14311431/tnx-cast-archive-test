@@ -4,11 +4,11 @@ import { requireAuth } from "./auth-state.js?v=a766246e";
 import { STYLE_DATA, UTSUWA_ATTRIBUTES } from "./style-data.js";
 import { SITE_BASE_PATH } from "./config.js?v=9cb58cc9";
 import { createSheetSaveCoordinator } from "./sheet-save-coordinator.js?v=d196481a";
-import { persistSheetBundle } from "./sheet-save-persistence.js?v=b336ffda";
+import { persistSheetBundle } from "./sheet-save-persistence.js?v=8d53bdf9";
 import { loadSheetBundle } from "./sheet-load-persistence.js?v=dfe1a8b3";
 import { dismissSheetLoadOverlay } from "./sheet-load-overlay.js?v=3b2758d8";
 import { publishSheetCharacterLoaded, publishSheetCharacterLoadFailed } from "./sheet-loaded-character.js?v=e3884194";
-import { buildCharacterSavePayload, buildSkillSavePayloads, buildOutfitSavePayloads } from "./sheet-save-payload.js?v=4bbb2abe";
+import { buildCharacterSavePayload, buildSkillSavePayloads, buildOutfitSavePayloads } from "./sheet-save-payload.js?v=c8bb283e";
 import {
   STYLE_SEPARATOR_MARKER,
   isStyleSeparatorRecord as isStyleSeparator,
@@ -17,7 +17,7 @@ import {
 } from "./sheet-load-normalization.js?v=a11003e0";
 import { formatSheetPersistenceError } from "./sheet-error-message.js?v=0cf121ec";
 import { initSheetRowInteractions } from "./sheet-row-interactions.js?v=c9d3e90a";
-import { initSheetEditorInteractions } from "./sheet-editor-interactions.js?v=c2b3408c";
+import { initSheetEditorInteractions } from "./sheet-editor-interactions.js?v=a5cbd9e4";
 import { renderSkillEditorSections } from "./sheet-skill-renderer.js?v=3900d60f";
 import { renderOutfitEditor } from "./sheet-outfit-renderer.js?v=250bb06e";
 import {
@@ -31,18 +31,18 @@ import {
   appendGeneralBlankSlots,
   orderGeneralRows
 } from "./sheet-general-skill-state.js?v=dc0affd0";
-import { renderStyleCards, renderAbilityCards } from "./sheet-character-renderer.js?v=ebf8c9a8";
+import { renderStyleCards, renderAbilityCards } from "./sheet-character-renderer.js?v=adc90f95";
 import { calculateStyleBaselines } from "./sheet-style-baseline.js?v=3ea20d4f";
 import { buildStylePresentation } from "./sheet-style-presentation.js?v=c3fa8b27";
-import { calculateAbilityFinals } from "./sheet-ability-calculation.js?v=a8512744";
+import { calculateAbilityFinals } from "./sheet-ability-calculation.js?v=15c61eaf";
 import { resolveStyleBaselineValue } from "./sheet-baseline-adjustment.js?v=83b0971e";
 import { buildNewCharacterSkills, appendStarterSocialConnectionRowsIfBothMissing } from "./sheet-new-character-state.js?v=1f5165b0";
 import { countGeneralSkillColumns, chooseGeneralSkillColumn } from "./sheet-general-column.js?v=ba9a0007";
 import { resolveSkillInputState } from "./sheet-skill-level-suit-state.js?v=745b6aed";
 import { buildStyleSaveRows } from "./sheet-style-save-projection.js?v=cb92a5f9";
 import { buildAbilitySaveSnapshot, buildCsSaveSnapshot } from "./sheet-ability-save-projection.js?v=2da78f08";
-import { collectCharacterInputSnapshot, applyCharacterInputSnapshot } from "./sheet-character-input-snapshot.js?v=7489973c";
-import { collectAbilityInputSnapshot, applyAbilityInputSnapshot } from "./sheet-ability-input-snapshot.js?v=ec9569a3";
+import { collectCharacterInputSnapshot, applyCharacterInputSnapshot } from "./sheet-character-input-snapshot.js?v=a64da113";
+import { collectAbilityInputSnapshot, applyAbilityInputSnapshot } from "./sheet-ability-input-snapshot.js?v=80d97358";
 import { collectStyleInputSnapshot, applyStyleInputSnapshot } from "./sheet-style-input-snapshot.js?v=b34e8fae";
 import { initSheetStyleInteractions } from "./sheet-style-interactions.js?v=6672e372";
 import { applyCharacterToEditor, applyStyleAttributeVisibility } from "./sheet-character-application.js?v=984d9881";
@@ -125,7 +125,8 @@ function bind() {
     windowRef: window,
     isLoading: () => loading,
     hasUnsavedChanges: () => saveCoordinator.hasUnsavedChanges(),
-    onEdit() { recalc(); markDirty(); }
+    onEdit() { recalc(); markDirty(); },
+    onRestoredFromHistory() { if (!loading) { recalc(); markDirty(); } }
   });
 
   initSheetRowInteractions({

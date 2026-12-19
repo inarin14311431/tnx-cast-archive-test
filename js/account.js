@@ -20,6 +20,7 @@ const ownedCastReset = document.querySelector("#owned-cast-reset");
 const ownedCastResultCount = document.querySelector("#owned-cast-result-count");
 let currentUser = null;
 let ownedCharacters = [];
+let ownedCastsLoaded = false;
 let accountWriteBusy = false;
 
 initializeSearchField();
@@ -109,6 +110,7 @@ function setupOwnedCastControls() {
 }
 
 async function loadOwnedCharacters() {
+  ownedCastsLoaded = false;
   ownedCastsContainer.textContent = "キャストデータを読み込み中…";
 
   let result;
@@ -124,6 +126,7 @@ async function loadOwnedCharacters() {
   } catch (error) {
     console.error(error);
     ownedCharacters = [];
+    ownedCastsLoaded = true;
     ownedCastsContainer.innerHTML = `<p class="auth-error">${escapeHtml(error?.message || "キャスト情報を取得できませんでした。")}</p>`;
     if (ownedCastResultCount) ownedCastResultCount.textContent = "";
     return;
@@ -133,12 +136,15 @@ async function loadOwnedCharacters() {
   if (error) {
     console.error(error);
     ownedCharacters = [];
+    ownedCastsLoaded = true;
+    ownedCastsLoaded = true;
     ownedCastsContainer.innerHTML = `<p class="auth-error">キャスト情報を取得できませんでした。</p>`;
     if (ownedCastResultCount) ownedCastResultCount.textContent = "";
     return;
   }
 
   ownedCharacters = data ?? [];
+  ownedCastsLoaded = true;
   populateOwnedCastStyles();
 
   if (!ownedCharacters.length) {
@@ -160,6 +166,9 @@ function populateOwnedCastStyles() {
 }
 
 function renderOwnedCharacters() {
+  // Controls are wired before the fetch finishes; rendering then would paint the
+  // empty initial array as "登録 0件". Keep the loading message until data arrives.
+  if (!ownedCastsLoaded) return;
   const keyword = normalizeText(ownedCastSearch?.value);
   const visibility = ownedCastVisibility?.value ?? "";
   const style = ownedCastStyle?.value ?? "";

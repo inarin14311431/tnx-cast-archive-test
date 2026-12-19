@@ -1,13 +1,13 @@
 import "./sheet-mobile-runtime.js?v=7e020e46";
 import "./sheet-mobile-save-coordinator.js?v=de0b8d70";
 import "./sheet-mobile-ui.js?v=7adab96c";
-import "./sheet-mobile.js?v=9d066291";
+import "./sheet-mobile.js?v=10faca42";
 import "./sheet-mobile-navigation-context.js?v=3d3169c5";
 import "./sheet-mobile-profile.js?v=b2db4747";
 import "./character-share-editor.js?v=5053c95a";
 import "./sheet-mobile-character-sheet-compare.js?v=00281235";
 import "./sheet-mobile-style.js?v=d23ef5e0";
-import "./sheet-mobile-ability.js?v=1ed2de05";
+import "./sheet-mobile-ability.js?v=b019e14b";
 import "./sheet-mobile-style-skill-actions.js?v=db77a373";
 import "./sheet-mobile-skills.js?v=8e7dc34d";
 import "./sheet-mobile-initial-general-rules.js?v=92a6b1e3";

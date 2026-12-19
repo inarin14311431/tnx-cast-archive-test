@@ -1,5 +1,5 @@
 import { normalizeCharacterSheetUrl } from "./character-sheet-url.js?v=9b3404e3";
-import "./character-sheet-url-import-sync.js?v=b34696dd";
+import "./character-sheet-url-import-sync.js?v=3fc538da";
 
 if (typeof document !== "undefined") {
   import("./character-share-editor.js?v=5053c95a");

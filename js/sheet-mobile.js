@@ -135,6 +135,24 @@ function bind() {
     event.preventDefault();
     event.returnValue = "";
   });
+  document.addEventListener("click", event => {
+    if (!dirtyProfile) return;
+    const link = event.target?.closest?.("a[href]");
+    if (!link || (link.target && link.target !== "_self")) return;
+    const href = link.getAttribute("href") || "";
+    if (!href || href.startsWith("#")) return;
+    let url;
+    try { url = new URL(href, location.href); } catch { return; }
+    if (url.origin !== location.origin) return;
+    if (url.pathname === location.pathname && url.search === location.search) return;
+    if (!window.confirm("未保存の変更があります。このページを離れると変更は失われます。移動しますか？")) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted && character) markDirty();
+  });
 }
 
 async function init() {

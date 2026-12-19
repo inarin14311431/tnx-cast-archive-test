@@ -1,24 +1,30 @@
+import {
+  ABILITY_MODIFIER_MAX,
+  ABILITY_VALUE_MAX,
+  clampInteger
+} from "./sheet-ability-calculation.js?v=15c61eaf";
+
 export function collectAbilityInputSnapshot({
   root = document,
   abilities = []
 } = {}) {
-  const number = selector => Number(root.querySelector(selector)?.value || 0);
+  const number = (selector, min, max) => clampInteger(root.querySelector(selector)?.value, min, max);
 
   return {
     values: Object.fromEntries(
       abilities.map(([key]) => {
         const controlKey = `${key}-control`;
         return [key, {
-          current: number(`#${key}-base`),
-          modifier: number(`#${key}-mod`),
-          controlCurrent: number(`#${controlKey}-base`),
-          controlModifier: number(`#${controlKey}-mod`)
+          current: number(`#${key}-base`, 0, ABILITY_VALUE_MAX),
+          modifier: number(`#${key}-mod`, -ABILITY_MODIFIER_MAX, ABILITY_MODIFIER_MAX),
+          controlCurrent: number(`#${controlKey}-base`, 0, ABILITY_VALUE_MAX),
+          controlModifier: number(`#${controlKey}-mod`, -ABILITY_MODIFIER_MAX, ABILITY_MODIFIER_MAX)
         }];
       })
     ),
     cs: {
-      current: number("#cs-base"),
-      modifier: number("#cs-mod")
+      current: number("#cs-base", -ABILITY_VALUE_MAX, ABILITY_VALUE_MAX),
+      modifier: number("#cs-mod", -ABILITY_MODIFIER_MAX, ABILITY_MODIFIER_MAX)
     }
   };
 }

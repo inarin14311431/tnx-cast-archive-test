@@ -56,7 +56,9 @@ export function initSheetEditorInteractions({
   windowRef = window,
   isLoading = () => false,
   hasUnsavedChanges = () => false,
-  onEdit = () => {}
+  onEdit = () => {},
+  onRestoredFromHistory = () => {},
+  confirmLeave = message => windowRef.confirm?.(message) ?? true
 } = {}) {
   if (!initializedRoots.has(root)) {
     initializedRoots.add(root);
@@ -75,6 +77,23 @@ export function initSheetEditorInteractions({
     root.addEventListener("click", event => {
       const toggle = event.target?.closest?.(".section-toggle");
       if (toggle) toggleSection(toggle);
+
+      // beforeunload does not cover every in-page navigation path (and automated /
+      // same-document transitions skip it), so guard plain internal links too.
+      const link = event.target?.closest?.("a[href]");
+      if (!link || !hasUnsavedChanges()) return;
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (link.target && link.target !== "_self") return;
+      const href = link.getAttribute("href") || "";
+      if (!href || href.startsWith("#") || href.startsWith("javascript:")) return;
+      let url;
+      try { url = new URL(href, windowRef.location?.href); } catch { return; }
+      if (url.origin !== windowRef.location?.origin) return;
+      if (url.pathname === windowRef.location?.pathname && url.search === windowRef.location?.search) return;
+      if (!confirmLeave("未保存の変更があります。このページを離れると変更は失われます。移動しますか？")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
     });
 
     root.addEventListener("keydown", event => {
@@ -93,6 +112,11 @@ export function initSheetEditorInteractions({
       if (!hasUnsavedChanges()) return;
       event.preventDefault();
       event.returnValue = "";
+    });
+    // Back/forward cache restores form values without re-running load, while the
+    // save indicator may still read "保存済み". Let the editor re-mark dirty state.
+    windowRef.addEventListener("pageshow", event => {
+      if (event.persisted) onRestoredFromHistory();
     });
   }
 }
