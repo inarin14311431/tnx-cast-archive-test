@@ -4,7 +4,7 @@ import { requireAuth } from "./auth-state.js?v=a766246e";
 import { STYLE_DATA, UTSUWA_ATTRIBUTES } from "./style-data.js";
 import { SITE_BASE_PATH } from "./config.js?v=9cb58cc9";
 import { createSheetSaveCoordinator } from "./sheet-save-coordinator.js?v=d196481a";
-import { persistSheetBundle } from "./sheet-save-persistence.js?v=8d53bdf9";
+import { persistSheetBundle } from "./sheet-save-persistence.js?v=76fd3ce6";
 import { loadSheetBundle } from "./sheet-load-persistence.js?v=dfe1a8b3";
 import { dismissSheetLoadOverlay } from "./sheet-load-overlay.js?v=3b2758d8";
 import { publishSheetCharacterLoaded, publishSheetCharacterLoadFailed } from "./sheet-loaded-character.js?v=e3884194";
@@ -15,9 +15,9 @@ import {
   normalizeLoadedSkill,
   normalizeLoadedOutfit
 } from "./sheet-load-normalization.js?v=a11003e0";
-import { formatSheetPersistenceError } from "./sheet-error-message.js?v=0cf121ec";
+import { formatSheetPersistenceError } from "./sheet-error-message.js?v=10ee888c";
 import { initSheetRowInteractions } from "./sheet-row-interactions.js?v=c9d3e90a";
-import { initSheetEditorInteractions } from "./sheet-editor-interactions.js?v=a5cbd9e4";
+import { initSheetEditorInteractions } from "./sheet-editor-interactions.js?v=99ebb112";
 import { renderSkillEditorSections } from "./sheet-skill-renderer.js?v=3900d60f";
 import { renderOutfitEditor } from "./sheet-outfit-renderer.js?v=250bb06e";
 import {

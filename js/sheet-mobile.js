@@ -2,6 +2,7 @@ import { supabase } from "./supabase-client.js";
 import { SITE_BASE_PATH } from "./config.js?v=9cb58cc9";
 import { getMobileEditorContext } from "./sheet-mobile-runtime.js?v=7e020e46";
 import { normalizeCharacterSheetUrl } from "./character-sheet-url.js?v=9b3404e3";
+import { isLeaveConfirmed, markLeaveConfirmed } from "./leave-guard.js?v=f45217ba";
 
 const PROFILE_FIELDS = [
   "character_name", "character_kana", "handle", "handle_kana", "player_name", "affiliation", "citizen_rank", "birthplace", "character_sheet_url",
@@ -131,7 +132,7 @@ function bind() {
   form?.addEventListener("change", markDirty);
   $("#mobile-save")?.addEventListener("click", saveProfile);
   window.addEventListener("beforeunload", event => {
-    if (!dirtyProfile) return;
+    if (!dirtyProfile || isLeaveConfirmed()) return;
     event.preventDefault();
     event.returnValue = "";
   });
@@ -148,7 +149,9 @@ function bind() {
     if (!window.confirm("未保存の変更があります。このページを離れると変更は失われます。移動しますか？")) {
       event.preventDefault();
       event.stopPropagation();
+      return;
     }
+    markLeaveConfirmed();
   });
   window.addEventListener("pageshow", event => {
     if (event.persisted && character) markDirty();

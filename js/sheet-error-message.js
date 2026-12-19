@@ -1,7 +1,11 @@
+// A timed-out first save may already have created the cast, so this must not say "失敗" or suggest a plain retry.
+export const NEW_CAST_SAVE_TIMEOUT_MESSAGE = "保存がタイムアウトし、保存できたか不明です。キャスト一覧に作成されていないか確認してから保存し直してください。";
+
 export function formatSheetPersistenceError(message = "", { operation = "save" } = {}) {
   const text = String(message || "");
   const isLoad = operation === "load";
 
+  if (text === NEW_CAST_SAVE_TIMEOUT_MESSAGE) return text;
   if (!isLoad && /save_character_bundle|PGRST202|Could not find the function/i.test(text)) {
     return "安全保存機能が未設定です。Supabaseで supabase/10_transactional_character_save.sql を実行してください。";
   }

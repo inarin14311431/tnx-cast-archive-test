@@ -1,3 +1,5 @@
+import { isLeaveConfirmed, markLeaveConfirmed } from "./leave-guard.js?v=f45217ba";
+
 const initializedRoots = new WeakSet();
 const initializedWindows = new WeakSet();
 
@@ -93,7 +95,9 @@ export function initSheetEditorInteractions({
       if (!confirmLeave("未保存の変更があります。このページを離れると変更は失われます。移動しますか？")) {
         event.preventDefault();
         event.stopPropagation();
+        return;
       }
+      markLeaveConfirmed();
     });
 
     root.addEventListener("keydown", event => {
@@ -109,7 +113,7 @@ export function initSheetEditorInteractions({
   if (!initializedWindows.has(windowRef)) {
     initializedWindows.add(windowRef);
     windowRef.addEventListener("beforeunload", event => {
-      if (!hasUnsavedChanges()) return;
+      if (!hasUnsavedChanges() || isLeaveConfirmed()) return;
       event.preventDefault();
       event.returnValue = "";
     });

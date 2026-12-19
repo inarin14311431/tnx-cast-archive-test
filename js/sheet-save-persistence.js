@@ -1,7 +1,9 @@
 import { supabase } from "./supabase-client.js";
 import { withRequestTimeout } from "./async-timeout.js?v=526a0b5a";
+import { NEW_CAST_SAVE_TIMEOUT_MESSAGE } from "./sheet-error-message.js?v=10ee888c";
 
 const SAVE_RPC = "save_character_bundle_with_ofc";
+const EXISTING_CAST_SAVE_TIMEOUT_MESSAGE = "保存がタイムアウトしました。保存できたか不明なため、再読み込みして内容を確認してください。";
 
 export async function persistSheetBundle({
   characterId = null,
@@ -16,7 +18,7 @@ export async function persistSheetBundle({
       p_skills: skills,
       p_outfits: Array.isArray(outfits) ? outfits : []
     }),
-    "保存がタイムアウトしました。保存できたか不明なため、再読み込みして内容を確認してください。"
+    characterId ? EXISTING_CAST_SAVE_TIMEOUT_MESSAGE : NEW_CAST_SAVE_TIMEOUT_MESSAGE
   );
 
   if (error) throw error;

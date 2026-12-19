@@ -7,6 +7,7 @@ import {
   calculateCombatSpeed,
   clampInteger
 } from "./sheet-ability-calculation.js?v=15c61eaf";
+import { isLeaveConfirmed } from "./leave-guard.js?v=f45217ba";
 const ABILITIES = [
   ["reason", "理性", "REASON"],
   ["passion", "感情", "PASSION"],
@@ -331,7 +332,7 @@ function bind() {
     if (abilityDirty || csNeedsPersist) event.detail.add(flushAbility());
   });
   window.addEventListener("beforeunload", event => {
-    if (!abilityDirty) return;
+    if (!abilityDirty || isLeaveConfirmed()) return;
     event.preventDefault();
     event.returnValue = "";
   });

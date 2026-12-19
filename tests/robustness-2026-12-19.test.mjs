@@ -66,3 +66,52 @@ test("unsaved changes guard internal links and bfcache restore", async () => {
   assert.match(mobile, /未保存の変更があります/);
   assert.match(mobile, /addEventListener\("pageshow"/);
 });
+
+test("a timed-out first save tells the user to check the cast list, not to reload", async () => {
+  const { formatSheetPersistenceError, NEW_CAST_SAVE_TIMEOUT_MESSAGE } = await import("../js/sheet-error-message.js");
+  const shown = formatSheetPersistenceError(NEW_CAST_SAVE_TIMEOUT_MESSAGE, { operation: "save" });
+  assert.equal(shown, NEW_CAST_SAVE_TIMEOUT_MESSAGE);
+  assert.match(shown, /保存できたか不明です。キャスト一覧に作成されていないか確認してから保存し直してください/);
+  assert.doesNotMatch(shown, /再読み込み|既存データは変更されていません/);
+
+  const source = await read("../js/sheet-save-persistence.js");
+  assert.match(source, /characterId \? EXISTING_CAST_SAVE_TIMEOUT_MESSAGE : NEW_CAST_SAVE_TIMEOUT_MESSAGE/);
+  assert.match(source, /EXISTING_CAST_SAVE_TIMEOUT_MESSAGE = "保存がタイムアウトしました。保存できたか不明なため、再読み込みして内容を確認してください。"/);
+});
+
+test("accepting the link confirm silences beforeunload for that navigation only; declining keeps it", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  const { initSheetEditorInteractions } = await import("../js/sheet-editor-interactions.js");
+  const listeners = {};
+  const add = (type, handler) => { listeners[type] = handler; };
+  let accepted = false;
+  initSheetEditorInteractions({
+    root: { querySelectorAll: () => [], addEventListener: add },
+    windowRef: { location: new URL("https://example.test/sheet.html?id=A"), addEventListener: add },
+    hasUnsavedChanges: () => true,
+    confirmLeave: () => accepted
+  });
+  const prevented = (type, extra = {}) => {
+    let result = false;
+    listeners[type]({ ...extra, preventDefault() { result = true; }, stopPropagation() {} });
+    return result;
+  };
+  const link = { target: "", getAttribute: () => "./account.html" };
+  const click = () => prevented("click", { button: 0, target: { closest: selector => selector === "a[href]" ? link : null } });
+
+  assert.equal(click(), true);
+  assert.equal(prevented("beforeunload"), true);
+  accepted = true;
+  assert.equal(click(), false);
+  assert.equal(prevented("beforeunload"), false);
+  t.mock.timers.tick(1001);
+  assert.equal(prevented("beforeunload"), true);
+});
+
+test("every mobile editor's beforeunload honours an accepted link confirm", async () => {
+  assert.match(await read("../js/sheet-mobile.js"), /return;\s*\}\s*markLeaveConfirmed\(\);/);
+  for (const name of ["", "-ability", "-combos", "-outfit", "-skills"]) {
+    const source = await read(`../js/sheet-mobile${name}.js`);
+    assert.match(source, /"beforeunload", event => \{\s*if \(![^\n]* \|\| isLeaveConfirmed\(\)\) return;/, name);
+  }
+});
