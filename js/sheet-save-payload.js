@@ -1,5 +1,11 @@
 import { initialGeneralSkillSuit } from "./general-skill-catalog.js?v=4bae7101";
 import { normalizeImportedOutfitDetails } from "./outfit-ofc-adapter.js?v=0fabe54f";
+import {
+  ABILITY_MODIFIER_MAX,
+  ABILITY_VALUE_MAX,
+  EXPERIENCE_POINTS_MAX,
+  clampInteger
+} from "./sheet-ability-calculation.js?v=15c61eaf";
 
 const ABILITY_KEYS = ["reason", "passion", "life", "mundane"];
 
@@ -108,7 +114,7 @@ export function buildCharacterSavePayload({
     summary: String(base.summary || ""),
     profile: String(base.profile || ""),
     visibility: ["public", "unlisted", "private"].includes(base.visibility) ? base.visibility : "private",
-    experience_points: Number(base.experience_points || 0)
+    experience_points: clampInteger(base.experience_points, 0, EXPERIENCE_POINTS_MAX)
   };
 
   for (const [name, value] of Object.entries(structured || {})) {
@@ -127,13 +133,13 @@ export function buildCharacterSavePayload({
 
   for (const key of ABILITY_KEYS) {
     const ability = abilities[key] || {};
-    const current = Number(ability.current || 0);
-    const baseline = Number(ability.baseline || 0);
-    const modifier = Number(ability.modifier || 0);
+    const current = clampInteger(ability.current, 0, ABILITY_VALUE_MAX);
+    const baseline = clampInteger(ability.baseline, 0, ABILITY_VALUE_MAX);
+    const modifier = clampInteger(ability.modifier, -ABILITY_MODIFIER_MAX, ABILITY_MODIFIER_MAX);
     const finalValue = current + modifier;
-    const controlCurrent = Number(ability.controlCurrent || 0);
-    const controlBaseline = Number(ability.controlBaseline || 0);
-    const controlModifier = Number(ability.controlModifier || 0);
+    const controlCurrent = clampInteger(ability.controlCurrent, 0, ABILITY_VALUE_MAX);
+    const controlBaseline = clampInteger(ability.controlBaseline, 0, ABILITY_VALUE_MAX);
+    const controlModifier = clampInteger(ability.controlModifier, -ABILITY_MODIFIER_MAX, ABILITY_MODIFIER_MAX);
     const controlFinal = controlCurrent + controlModifier;
 
     payload[`${key}_base`] = current;
@@ -148,8 +154,8 @@ export function buildCharacterSavePayload({
     payload[`${key}_control`] = controlFinal;
   }
 
-  payload.cs_base = Number(cs.base || 0);
-  payload.cs_gear = Number(cs.modifier || 0);
+  payload.cs_base = clampInteger(cs.base, -ABILITY_VALUE_MAX, ABILITY_VALUE_MAX);
+  payload.cs_gear = clampInteger(cs.modifier, -ABILITY_MODIFIER_MAX, ABILITY_MODIFIER_MAX);
   payload.cs_manual = 0;
   payload.cs = payload.cs_base + payload.cs_gear;
   return payload;
@@ -166,7 +172,7 @@ export function buildSkillSavePayloads(skills = [], {
       if (!requiredSuit) return item;
       return {
         ...item,
-        level: Math.max(1, Number(item.level || 0)),
+        level: Math.min(ABILITY_VALUE_MAX, Math.max(1, Number(item.level || 0))),
         [requiredSuit]: true
       };
     })
@@ -176,7 +182,7 @@ export function buildSkillSavePayloads(skills = [], {
       return {
         category: source.category,
         name: source.name,
-        level: Number(source.level || 0),
+        level: clampInteger(source.level, 0, ABILITY_VALUE_MAX),
         free_level: Math.min(Math.max(Number(source.free_level || 0), 0), Math.max(Number(source.level || 0), 0)),
         skill_kind: source.skill_kind,
         reason: Boolean(source.reason),
@@ -248,7 +254,7 @@ export function buildOutfitSavePayloads(outfits = []) {
         category,
         name: item.name,
         purchase_value: item.purchase_value || "",
-        experience_cost: Number(item.experience_cost || 0),
+        experience_cost: clampInteger(item.experience_cost, 0, EXPERIENCE_POINTS_MAX),
         concealment: item.concealment || "",
         slot: item.slot || "",
         description: item.description || "",
