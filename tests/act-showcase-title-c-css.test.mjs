@@ -83,7 +83,7 @@ test("the screen is built by its own module with its own class names, and the lo
   assert.ok(showActTitleC.indexOf("createTitleScreenC(") < showActTitleC.indexOf("setProgress("));
   assert.match(showActTitleC, /markScene\(screen, scene, "c"\)/);
   assert.match(showActTitleC, /waitForAdvance\(state, "NEXT \/\/ ACT TRAILER"\)/);
-  assert.match(neotokyo, /patterns: Object\.freeze\(\{ a: showActTitle, b: showActTitleB, c: showActTitleC \}\)/);
+  assert.match(neotokyo, /patterns: Object\.freeze\(\{ a: showActTitle, b: showActTitleB, c: showActTitleC, custom: showActTitleCustom \}\)/);
 });
 
 test("the track start: short names start wide, long ones start close, never outside the limits", async () => {

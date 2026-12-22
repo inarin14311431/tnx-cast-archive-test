@@ -9,7 +9,7 @@
 // default of new parts) or a fixed "#rrggbb". Drawing turns a theme reference
 // into the --act-* custom property (cssColor); no colour value is written here.
 
-import { SCENE_FRAMES, SCENE_PATTERNS } from "./act-showcase-scenes.js?v=ac403d62";
+import { CUSTOM_PATTERN, SCENE_FRAMES, SCENE_PATTERNS } from "./act-showcase-scenes.js?v=a4f64116";
 import { castNumberFromSlot } from "./showcase-cast-number.js?v=944a948e";
 
 export const LAYOUT_VERSION = 1;
@@ -28,7 +28,8 @@ export { SCENE_FRAMES, SCENE_PATTERNS };
 // patterns for that frame ("a" / "b", plus "c" on the title frame), or
 // "custom" (the free layout). The custom layout is kept whatever the mode is.
 export function modesForFrame(frame) {
-  return ["none", ...(SCENE_PATTERNS[frame] || ["a"]), "custom"];
+  const presets = (SCENE_PATTERNS[frame] || ["a"]).filter(pattern => pattern !== CUSTOM_PATTERN);
+  return ["none", ...presets, CUSTOM_PATTERN];
 }
 
 export function isValidMode(frame, mode) {
@@ -108,6 +109,12 @@ export function normalizeImageUrl(value) {
   } catch {
     return "";
   }
+}
+
+// A cast portrait: what the other showcase screens show as well (an image data URL, a bundled asset) besides http(s).
+export function normalizePortraitUrl(value) {
+  const url = typeof value === "string" ? value.trim() : "";
+  return url.startsWith("data:image/") || url.startsWith("./assets/") ? url : normalizeImageUrl(url);
 }
 
 export const ALIGNS = Object.freeze(["left", "center", "right"]);
@@ -368,13 +375,15 @@ function castSlotFromShowcase(cast) {
   const fullName = String(cast?.fullName ?? "").trim();
   const [, title = "", name = fullName] = fullName.match(/^“([^”]*)”\s*(.*)$/s) || [];
   const player = (Array.isArray(cast?.meta) ? cast.meta : []).find(item => item?.label === "PLAYER")?.value;
-  return normalizeCastSlot({
+  const slot = normalizeCastSlot({
     name,
     title,
     player: player === "—" ? "" : player,
-    style: (Array.isArray(cast?.styles) ? cast.styles : []).map(item => item?.label).filter(Boolean).join(" / "),
-    imageUrl: cast?.imageUrl
+    style: (Array.isArray(cast?.styles) ? cast.styles : []).map(item => item?.label).filter(Boolean).join(" / ")
   });
+  const imageUrl = normalizePortraitUrl(cast?.imageUrl);
+  if (!slot && !imageUrl) return null;
+  return { publicId: "", name: "", title: "", player: "", style: "", ...slot, imageUrl };
 }
 
 // The context of one frame, from the showcase model. castN is the Nth cast in

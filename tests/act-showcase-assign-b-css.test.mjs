@@ -169,7 +169,7 @@ test("the screen is built by its own module with its own class names; the sequen
   assert.match(show, /markScene\(screen, scene, "b"\)/);
   assert.match(show, /roleForCast\(cast\)/);
   assert.match(show, /waitForAdvance\(state, `ASSIGN \/\/ PC\$\{pcNumber\}`\)/);
-  assert.match(neotokyo, /patterns: Object\.freeze\(\{ a: showHandoutsAndAssigns, b: showHandoutAssignsB \}\)/);
+  assert.match(neotokyo, /patterns: Object\.freeze\(\{ a: showHandoutsAndAssigns, b: showHandoutAssignsB, custom: showHandoutAssignsCustom \}\)/);
   // every wait of the sequence goes through wait(), which a skip ends at once (no window.setTimeout of its own)
   assert.doesNotMatch(show, /setTimeout/);
   // the state of the screen is the two attributes in this order

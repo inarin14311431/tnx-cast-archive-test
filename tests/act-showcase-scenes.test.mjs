@@ -23,7 +23,7 @@ test("six frames in a fixed order (docs/ACT_SHOWCASE_SCENES.md §6.1); handout a
 test("pattern a exists on every frame; every frame also has b; only the title frame has a c, nothing has more", () => {
   assert.equal(DEFAULT_SCENE_PATTERN, "a");
   assert.deepEqual(Object.keys(SCENE_PATTERNS), SCENE_FRAMES);
-  for (const frame of SCENE_FRAMES) assert.deepEqual(SCENE_PATTERNS[frame], frame === "title" ? ["a", "b", "c"] : ["a", "b"], frame);
+  for (const frame of SCENE_FRAMES) assert.deepEqual(SCENE_PATTERNS[frame], frame === "title" ? ["a", "b", "c", "custom"] : ["a", "b", "custom"], frame);
 });
 
 test("playWithFallback plays the asked pattern, and \"a\" when it is unknown or throws", async () => {

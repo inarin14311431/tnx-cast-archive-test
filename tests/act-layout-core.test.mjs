@@ -23,6 +23,7 @@ import {
   normalizeColor,
   normalizeImageUrl,
   normalizePart,
+  normalizePortraitUrl,
   parseState,
   partIsEmpty,
   resolveColor,
@@ -434,7 +435,14 @@ test("image parts stay available to the editor prototype", () => {
   assert.equal(validateState(state).sections[0].layout.parts[0].type, "image");
 });
 
-test("a composition keeps custom but does not play it yet", () => {
+test("a composition keeps custom and reads it back", () => {
   assert.deepEqual(normalizeSceneSelection({ title: "custom" }), { title: "custom" });
-  assert.equal(resolveSceneComposition({ scenes: { title: "custom" } }).title, "a");
+  assert.equal(resolveSceneComposition({ scenes: { title: "custom" } }).title, "custom");
+});
+
+test("portraits accept what the showcase screens show, and no script URL", () => {
+  for (const url of ["https://example.test/a.png", "data:image/png;base64,xx", "./assets/placeholders/scan-failed.webp"]) {
+    assert.equal(normalizePortraitUrl(url), url);
+  }
+  for (const url of ["javascript:alert(1)", "data:text/html,x", "../secret.png", ""]) assert.equal(normalizePortraitUrl(url), "");
 });
