@@ -1,15 +1,16 @@
-// Pure logic for the free-layout act showcase editor (act-editor.html).
+// Pure logic of the free-layout ("custom") act showcase pattern, shared by the
+// editor (act-editor.html) and, later, the showcase page.
 // No DOM access here: validation / normalisation of the layout JSON, variable
 // substitution, empty checks and animation keyframes, so the rules can be
 // unit-tested in Node (tests/act-layout-core.test.mjs).
+// The stored format is described in docs/ACT_SHOWCASE_SCENES.md §8.
 //
-// Colours: part props store concrete "#RRGGBB" values in the JSON. The default
-// palette is NOT written in this file; the editor defines --act-* custom
-// properties in css-next/pages/act-editor.css and passes the resolved values
-// in as `palette` (see readActPalette in js/act-editor.js). Every function
-// that needs a default colour takes that palette.
+// Colours: part props store "theme:<PALETTE_KEYS>" (follows the theme, the
+// default of new parts) or a fixed "#rrggbb". Drawing turns a theme reference
+// into the --act-* custom property (cssColor); no colour value is written here.
 
 import { SCENE_FRAMES, SCENE_PATTERNS } from "./act-showcase-scenes.js?v=ac403d62";
+import { castNumberFromSlot } from "./showcase-cast-number.js?v=944a948e";
 
 export const LAYOUT_VERSION = 1;
 export const CANVAS_WIDTH = 1280;
@@ -18,6 +19,8 @@ export const MAX_PARTS = 10;
 export const MAX_CAST_PARTS = 6;
 export const MAX_CAST_SLOTS = 6;
 export const HISTORY_LIMIT = 50;
+// props.slot of a cast part that follows the PC of the handout-assign scene.
+export const PC_SLOT = "pc";
 
 export { SCENE_FRAMES, SCENE_PATTERNS };
 
@@ -32,23 +35,52 @@ export function isValidMode(frame, mode) {
   return modesForFrame(frame).includes(mode);
 }
 
-// Palette keys the editor must resolve from the --act-* tokens.
+// The theme colours a part can follow; each is the --act-<key> custom property.
 export const PALETTE_KEYS = Object.freeze([
   "cyan", "pink", "gold", "orange", "text", "cream", "bg", "surface"
 ]);
 
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+const THEME_PREFIX = "theme:";
 
+// A fixed "#rrggbb" colour.
 export function isValidColor(value) {
   return typeof value === "string" && COLOR_PATTERN.test(value);
 }
 
-// "#RRGGBB" only; anything else falls back (the fallback itself must be valid,
-// which the palette guarantees).
+export function themeColor(key) {
+  if (!PALETTE_KEYS.includes(key)) throw new TypeError(`themeColor: unknown palette key "${key}"`);
+  return `${THEME_PREFIX}${key}`;
+}
+
+// The palette key of a theme reference, or "" for anything else.
+export function themeColorKey(value) {
+  if (typeof value !== "string" || !value.startsWith(THEME_PREFIX)) return "";
+  const key = value.slice(THEME_PREFIX.length);
+  return PALETTE_KEYS.includes(key) ? key : "";
+}
+
+// Keeps a theme reference or a "#rrggbb" colour; anything else falls back (the
+// fallback itself must be one of the two).
 export function normalizeColor(value, fallback) {
-  if (isValidColor(value)) return value.toLowerCase();
-  if (isValidColor(fallback)) return fallback.toLowerCase();
-  throw new TypeError("normalizeColor: fallback must be a #RRGGBB colour");
+  for (const candidate of [value, fallback]) {
+    if (themeColorKey(candidate)) return candidate;
+    if (isValidColor(candidate)) return candidate.toLowerCase();
+  }
+  throw new TypeError("normalizeColor: fallback must be a theme reference or a #RRGGBB colour");
+}
+
+// The CSS value to draw a stored colour with.
+export function cssColor(value) {
+  const key = themeColorKey(value);
+  return key ? `var(--act-${key})` : value;
+}
+
+// The concrete colour of a stored value, for controls that cannot take var()
+// (<input type="color">). `palette` holds the resolved --act-* values.
+export function resolveColor(value, palette) {
+  const key = themeColorKey(value);
+  return key ? palette[key] : value;
 }
 
 export function clampNumber(value, min, max) {
@@ -131,13 +163,13 @@ const imageShapeValues = IMAGE_SHAPES.map(([value]) => value);
 const effectKindValues = EFFECT_KINDS.map(([value]) => value);
 
 // Props every part carries: hide-when-empty, frame style, neon shadow, glow.
-function commonProps(palette) {
+function commonProps() {
   return {
     hideIfEmpty: true,
     frameStyle: "none",
-    frameColor: palette.cyan,
+    frameColor: themeColor("cyan"),
     shadowBlur: 0,
-    shadowColor: palette.cyan,
+    shadowColor: themeColor("cyan"),
     glow: 0
   };
 }
@@ -148,24 +180,24 @@ export const PART_TYPES = Object.freeze({
     label: "タイトル",
     min: [120, 40],
     size: [640, 90],
-    defaults: palette => ({
-      text: "新しいタイトル", color: palette.cyan, fontSize: 48, fontWeight: 800, align: "left"
+    defaults: () => ({
+      text: "新しいタイトル", color: themeColor("cyan"), fontSize: 48, fontWeight: 800, align: "left"
     })
   },
   text: {
     label: "本文",
     min: [120, 40],
     size: [560, 150],
-    defaults: palette => ({
-      text: "あらすじをここに書く。", color: palette.text, fontSize: 24, lineHeight: 1.6, align: "left"
+    defaults: () => ({
+      text: "あらすじをここに書く。", color: themeColor("text"), fontSize: 24, lineHeight: 1.6, align: "left"
     })
   },
   cast: {
     label: "キャスト枠",
     min: [120, 60],
     size: [300, 420],
-    defaults: palette => ({
-      slot: 1, pattern: "card", imageShape: "rounded", accentColor: palette.gold,
+    defaults: () => ({
+      slot: 1, pattern: "card", imageShape: "rounded", accentColor: themeColor("gold"),
       showName: true, showTitle: true, showStyle: true, showPlayer: false
     })
   },
@@ -179,29 +211,29 @@ export const PART_TYPES = Object.freeze({
     label: "装飾",
     min: [40, 8],
     size: [520, 24],
-    defaults: palette => ({ shape: "bar", color: palette.cyan, opacity: 0.9, thickness: 6 })
+    defaults: () => ({ shape: "bar", color: themeColor("cyan"), opacity: 0.9, thickness: 6 })
   },
   badge: {
     label: "バッジ",
     min: [90, 36],
     size: [220, 56],
-    defaults: palette => ({
-      text: "ACT 03", color: palette.bg, backgroundColor: palette.gold, fontSize: 24
+    defaults: () => ({
+      text: "ACT 03", color: themeColor("bg"), backgroundColor: themeColor("gold"), fontSize: 24
     })
   },
   quote: {
     label: "台詞・引用",
     min: [180, 70],
     size: [620, 150],
-    defaults: palette => ({
-      text: "「台詞をここに」", speaker: "話者", color: palette.text, fontSize: 36
+    defaults: () => ({
+      text: "「台詞をここに」", speaker: "話者", color: themeColor("text"), fontSize: 36
     })
   },
   effect: {
     label: "演出枠",
     min: [100, 60],
     size: [560, 320],
-    defaults: palette => ({ kind: "neon-frame", color: palette.pink, opacity: 0.85 })
+    defaults: () => ({ kind: "neon-frame", color: themeColor("pink"), opacity: 0.85 })
   }
 });
 
@@ -213,7 +245,7 @@ export function newPartId() {
   return `p_${idCounter}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function createPart(type, palette, { x = 80, y = 80, props = {}, animation = {}, id } = {}) {
+export function createPart(type, { x = 80, y = 80, props = {}, animation = {}, id } = {}) {
   const definition = PART_TYPES[type];
   if (!definition) throw new Error(`未知のパーツ種別: ${type}`);
   return {
@@ -225,19 +257,19 @@ export function createPart(type, palette, { x = 80, y = 80, props = {}, animatio
     h: definition.size[1],
     z: 0,
     visible: true,
-    props: { ...commonProps(palette), ...definition.defaults(palette), ...props },
+    props: { ...commonProps(), ...definition.defaults(), ...props },
     animation: { kind: "fade", delayMs: 0, durationMs: 600, easing: "ease-out", ...animation }
   };
 }
 
-export function createLayout(parts, palette) {
+export function createLayout(parts) {
   parts.forEach((part, index) => { part.z = index + 1; });
   return {
     version: LAYOUT_VERSION,
     canvas: {
       width: CANVAS_WIDTH,
       height: CANVAS_HEIGHT,
-      background: { kind: "color", value: palette.bg }
+      background: { kind: "color", value: themeColor("bg") }
     },
     parts
   };
@@ -279,28 +311,46 @@ export function sampleCastSlots() {
   return slots;
 }
 
-const VARIABLE_PATTERN = /\{\{\s*(act|cast([1-6]))\.([a-zA-Z]+)\s*\}\}/g;
+const CAST_NUMBERS = Array.from({ length: MAX_CAST_SLOTS }, (_, index) => index + 1);
+const CAST_KEYS = ["name", "title", "player", "style"];
 
-// Every insertable variable, for the click-to-insert palette.
-export const VARIABLES = Object.freeze([
+const COMMON_VARIABLES = Object.freeze([
   "{{act.title}}",
-  ...Array.from({ length: MAX_CAST_SLOTS }, (_, index) => index + 1).flatMap(slot => [
-    `{{cast${slot}.name}}`,
-    `{{cast${slot}.title}}`,
-    `{{cast${slot}.player}}`,
-    `{{cast${slot}.style}}`
-  ])
+  "{{act.ruler}}",
+  "{{act.writer}}",
+  ...CAST_NUMBERS.flatMap(slot => CAST_KEYS.map(key => `{{cast${slot}.${key}}}`))
 ]);
 
-// Substitutes {{act.title}} / {{castN.name|title|player|style}} from the
-// context { act: { title }, casts: [slot|null, ...] }. A known variable with
-// no value becomes "" and flags `empty` (drives hideIfEmpty); unknown
-// variables are left as written.
+// The variables each scene frame can use. pc.* is the PC whose handout and
+// assignment are on screen (one layout, repeated for every PC).
+export const FRAME_VARIABLES = Object.freeze(Object.fromEntries(SCENE_FRAMES.map(frame => {
+  const own = {
+    trailer: ["{{act.trailerTitle}}", "{{act.trailer}}"],
+    "handout-assign": ["number", ...CAST_KEYS, "handout"].map(key => `{{pc.${key}}}`)
+  }[frame] || [];
+  return [frame, Object.freeze([...COMMON_VARIABLES, ...own])];
+})));
+
+const KNOWN_VARIABLES = new Set(Object.values(FRAME_VARIABLES).flat());
+
+// The editor prototype's click-to-insert list.
+export const VARIABLES = Object.freeze(COMMON_VARIABLES.filter(
+  variable => variable !== "{{act.ruler}}" && variable !== "{{act.writer}}"
+));
+
+const VARIABLE_PATTERN = /\{\{\s*(act|pc|cast([1-6]))\.([a-zA-Z]+)\s*\}\}/g;
+
+// Substitutes the variables from the context { act, casts, pc, frame }. A known
+// variable with no value becomes "" and flags `empty` (drives hideIfEmpty).
+// Unknown variables, and with context.frame those the frame cannot use, are
+// left as written. The result is plain text: set it with textContent only.
 export function resolveVars(text, context) {
   let empty = false;
   const missing = [];
+  const allowed = context?.frame ? new Set(FRAME_VARIABLES[context.frame]) : KNOWN_VARIABLES;
   const resolved = String(text ?? "").replace(VARIABLE_PATTERN, (match, who, slotNumber, key) => {
-    const source = who === "act" ? context?.act : context?.casts?.[Number(slotNumber) - 1];
+    if (!allowed.has(`{{${who}.${key}}}`)) return match;
+    const source = slotNumber ? context?.casts?.[Number(slotNumber) - 1] : context?.[who];
     const value = source ? source[key] : undefined;
     if (value === undefined || value === null || value === "") {
       empty = true;
@@ -312,10 +362,54 @@ export function resolveVars(text, context) {
   return { text: resolved, empty, missing };
 }
 
+// A published cast (js/act-showcase-page.js createShowcaseModel) as a cast
+// slot. fullName is “二つ名” 名前; PLAYER is one of the meta rows.
+function castSlotFromShowcase(cast) {
+  const fullName = String(cast?.fullName ?? "").trim();
+  const [, title = "", name = fullName] = fullName.match(/^“([^”]*)”\s*(.*)$/s) || [];
+  const player = (Array.isArray(cast?.meta) ? cast.meta : []).find(item => item?.label === "PLAYER")?.value;
+  return normalizeCastSlot({
+    name,
+    title,
+    player: player === "—" ? "" : player,
+    style: (Array.isArray(cast?.styles) ? cast.styles : []).map(item => item?.label).filter(Boolean).join(" / "),
+    imageUrl: cast?.imageUrl
+  });
+}
+
+// The context of one frame, from the showcase model. castN is the Nth cast in
+// appearance order; pcIndex (0-based) picks the PC of a handout-assign scene.
+export function createVariableContext(model, { frame, pcIndex } = {}) {
+  const casts = Array.isArray(model?.casts) ? model.casts : [];
+  const slots = emptyCastSlots().map((_, index) => castSlotFromShowcase(casts[index]));
+  const cast = Number.isInteger(pcIndex) ? casts[pcIndex] : undefined;
+  return {
+    frame,
+    act: {
+      title: textValue(model?.actName, 500),
+      ruler: textValue(model?.rulerName, 200),
+      writer: textValue(model?.scenarioWriterName, 200),
+      trailerTitle: textValue(model?.trailerTitle, 500),
+      trailer: textValue(model?.trailer, 20000)
+    },
+    casts: slots,
+    pc: cast ? {
+      ...slots[pcIndex],
+      number: String(castNumberFromSlot(cast.slot, pcIndex)),
+      handout: textValue(cast.handout?.body, 20000).trim()
+    } : null
+  };
+}
+
+// The cast a cast part shows: CAST1..6, or the current PC ("pc").
+export function castForSlot(slot, context) {
+  return (slot === PC_SLOT ? context?.pc : context?.casts?.[slot - 1]) || null;
+}
+
 // Whether a part has nothing to show in this context (an unassigned cast
 // slot, or text whose variables resolved empty).
 export function partIsEmpty(part, context) {
-  if (part.type === "cast") return !context?.casts?.[part.props.slot - 1];
+  if (part.type === "cast") return !castForSlot(part.props.slot, context);
   if (["title", "text", "badge", "quote"].includes(part.type)) {
     if (resolveVars(part.props.text || "", context).empty) return true;
     if (part.type === "quote" && part.props.speaker) {
@@ -327,9 +421,9 @@ export function partIsEmpty(part, context) {
 
 // ---- Normalisation / validation ------------------------------------------
 
-function normalizeProps(type, rawProps, palette) {
+function normalizeProps(type, rawProps) {
   const definition = PART_TYPES[type];
-  const defaults = { ...commonProps(palette), ...definition.defaults(palette) };
+  const defaults = { ...commonProps(), ...definition.defaults() };
   const raw = rawProps && typeof rawProps === "object" && !Array.isArray(rawProps) ? rawProps : {};
   const props = { ...defaults };
 
@@ -363,7 +457,9 @@ function normalizeProps(type, rawProps, palette) {
   }
 
   if (type === "cast") {
-    props.slot = Math.round(clampNumber(raw.slot ?? defaults.slot, 1, MAX_CAST_SLOTS));
+    props.slot = raw.slot === PC_SLOT
+      ? PC_SLOT
+      : Math.round(clampNumber(raw.slot ?? defaults.slot, 1, MAX_CAST_SLOTS));
     props.pattern = enumValue(raw.pattern, castPatternValues, defaults.pattern);
     props.imageShape = enumValue(raw.imageShape, imageShapeValues, defaults.imageShape);
     props.accentColor = normalizeColor(raw.accentColor, defaults.accentColor);
@@ -386,8 +482,8 @@ function normalizeProps(type, rawProps, palette) {
   return props;
 }
 
-export function normalizePart(raw, index, palette) {
-  if (!raw || typeof raw !== "object" || !PART_TYPES[raw.type]) {
+export function normalizePart(raw, index) {
+  if (!raw || typeof raw !== "object" || !Object.hasOwn(PART_TYPES, raw.type)) {
     throw new Error(`未知のパーツ種別: ${raw?.type}`);
   }
   const definition = PART_TYPES[raw.type];
@@ -403,7 +499,7 @@ export function normalizePart(raw, index, palette) {
     h,
     z: clampNumber(raw.z ?? index + 1, -999, 999),
     visible: raw.visible !== false,
-    props: normalizeProps(raw.type, raw.props, palette),
+    props: normalizeProps(raw.type, raw.props),
     animation: {
       kind: enumValue(animation.kind, ANIMATION_KINDS, "fade"),
       delayMs: clampNumber(animation.delayMs ?? 0, 0, 10000),
@@ -413,8 +509,10 @@ export function normalizePart(raw, index, palette) {
   };
 }
 
-function normalizeLayout(rawLayout, frame, palette) {
-  if (rawLayout === undefined || rawLayout === null) return createLayout([], palette);
+// allowImage: false rejects image parts (the custom pattern draws cast
+// portraits only; image URL parts exist in the editor prototype alone).
+export function normalizeLayout(rawLayout, frame, { allowImage = true } = {}) {
+  if (rawLayout === undefined || rawLayout === null) return createLayout([]);
   if (typeof rawLayout !== "object" || Array.isArray(rawLayout)) {
     throw new Error(`${frame}: layoutが不正です`);
   }
@@ -425,7 +523,10 @@ function normalizeLayout(rawLayout, frame, palette) {
   if (rawLayout.parts.length > MAX_PARTS) {
     throw new Error(`${frame}: パーツ上限${MAX_PARTS}を超えています（${rawLayout.parts.length}個）`);
   }
-  const parts = rawLayout.parts.map((raw, index) => normalizePart(raw, index, palette));
+  const parts = rawLayout.parts.map((raw, index) => normalizePart(raw, index));
+  if (!allowImage && parts.some(part => part.type === "image")) {
+    throw new Error(`${frame}: 画像パーツは使えません`);
+  }
   if (parts.filter(part => part.type === "cast").length > MAX_CAST_PARTS) {
     throw new Error(`${frame}: cast上限${MAX_CAST_PARTS}を超えています`);
   }
@@ -442,18 +543,33 @@ function normalizeLayout(rawLayout, frame, palette) {
       height: CANVAS_HEIGHT,
       background: {
         kind: "color",
-        value: normalizeColor(background?.kind === "color" ? background.value : undefined, palette.bg)
+        value: normalizeColor(background?.kind === "color" ? background.value : undefined, themeColor("bg"))
       }
     },
     parts
   };
 }
 
+// The custom layout of one frame as stored with a showcase
+// (showcase_data.customScenes[frame]), validated for playback. null when there
+// is nothing usable; the caller then plays pattern A.
+export function resolveCustomScene(showcaseData, frame) {
+  if (!SCENE_FRAMES.includes(frame)) return null;
+  const raw = showcaseData?.customScenes?.[frame];
+  if (!raw) return null;
+  try {
+    const layout = normalizeLayout(raw, frame, { allowImage: false });
+    return layout.parts.length ? layout : null;
+  } catch {
+    return null;
+  }
+}
+
 // Validates a whole editor state. Throws an Error with a message for the
 // writer on anything structural (unknown version, wrong section count or
 // order, unknown mode for a frame, part/cast limits); values inside a part
 // are clamped / enum-checked / colour-fallbacked instead of rejected.
-export function validateState(raw, palette) {
+export function validateState(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw new Error("JSONの形式が不正です");
   }
@@ -471,7 +587,7 @@ export function validateState(raw, palette) {
     if (!isValidMode(frame, section.mode)) {
       throw new Error(`${frame}: modeが不正です（${section.mode}）`);
     }
-    return { key: frame, mode: section.mode, layout: normalizeLayout(section.layout, frame, palette) };
+    return { key: frame, mode: section.mode, layout: normalizeLayout(section.layout, frame) };
   });
 
   let casts = emptyCastSlots();
@@ -490,14 +606,14 @@ export function validateState(raw, palette) {
   };
 }
 
-export function parseState(text, palette) {
+export function parseState(text) {
   let parsed;
   try {
     parsed = JSON.parse(text);
   } catch {
     throw new Error("JSONとして読み取れませんでした");
   }
-  return validateState(parsed, palette);
+  return validateState(parsed);
 }
 
 export function serializeState(state) {
@@ -587,17 +703,17 @@ export function keyframesFor(kind) {
 
 // ---- Default state --------------------------------------------------------
 
-function titleSampleLayout(palette) {
+function titleSampleLayout() {
   const parts = [
-    createPart("badge", palette, {
+    createPart("badge", {
       x: 80, y: 56, props: { text: "ACT 03" }, animation: { kind: "fade", delayMs: 0 }
     }),
-    createPart("title", palette, {
+    createPart("title", {
       x: 80, y: 130,
       props: { text: "{{act.title}}", fontSize: 54, glow: 18 },
       animation: { kind: "slide-left", delayMs: 150 }
     }),
-    createPart("text", palette, {
+    createPart("text", {
       x: 84, y: 310,
       props: {
         text: "{{cast1.name}}（{{cast1.title}}）と\n{{cast2.name}}（{{cast2.title}}）の護衛依頼。",
@@ -605,25 +721,25 @@ function titleSampleLayout(palette) {
       },
       animation: { kind: "fade", delayMs: 350 }
     }),
-    createPart("cast", palette, {
+    createPart("cast", {
       x: 740, y: 80,
       props: {
         slot: 1, pattern: "image-large", imageShape: "rounded",
-        frameStyle: "neon", frameColor: palette.gold,
-        shadowBlur: 24, shadowColor: palette.gold
+        frameStyle: "neon", frameColor: themeColor("gold"),
+        shadowBlur: 24, shadowColor: themeColor("gold")
       },
       animation: { kind: "slide-right", delayMs: 300 }
     }),
-    createPart("cast", palette, {
+    createPart("cast", {
       x: 1010, y: 110,
       props: {
-        slot: 2, pattern: "circle", imageShape: "circle", accentColor: palette.orange,
-        frameStyle: "corner", frameColor: palette.orange,
-        shadowBlur: 18, shadowColor: palette.pink
+        slot: 2, pattern: "circle", imageShape: "circle", accentColor: themeColor("orange"),
+        frameStyle: "corner", frameColor: themeColor("orange"),
+        shadowBlur: 18, shadowColor: themeColor("pink")
       },
       animation: { kind: "slide-right", delayMs: 500 }
     }),
-    createPart("effect", palette, {
+    createPart("effect", {
       x: 720, y: 60,
       props: { kind: "neon-frame", opacity: 0.55 },
       animation: { kind: "fade", delayMs: 200 }
@@ -631,36 +747,36 @@ function titleSampleLayout(palette) {
   ];
   parts[3].w = 240; parts[3].h = 440;
   parts[4].w = 230; parts[4].h = 380;
-  return createLayout(parts, palette);
+  return createLayout(parts);
 }
 
-function finaleSampleLayout(palette) {
+function finaleSampleLayout() {
   return createLayout([
-    createPart("title", palette, {
-      x: 90, y: 80, props: { text: "CAST", color: palette.pink, fontSize: 64 },
+    createPart("title", {
+      x: 90, y: 80, props: { text: "CAST", color: themeColor("pink"), fontSize: 64 },
       animation: { kind: "zoom" }
     }),
-    createPart("quote", palette, {
+    createPart("quote", {
       x: 100, y: 250,
       props: {
         text: "「天然ものなら、\nどこへでも行きます」",
-        speaker: "{{cast2.name}}", color: palette.cream, fontSize: 40, glow: 12
+        speaker: "{{cast2.name}}", color: themeColor("cream"), fontSize: 40, glow: 12
       },
       animation: { kind: "slide-up", delayMs: 300 }
     }),
-    createPart("decoration", palette, {
+    createPart("decoration", {
       x: 100, y: 480, animation: { kind: "fade", delayMs: 500 }
     })
-  ], palette);
+  ]);
 }
 
 // First-run state: the title frame opens in custom mode with a sample layout,
 // the finale keeps a sample layout behind its A pattern (mode switches keep
 // layouts), everything else plays the existing A pattern.
-export function createDefaultState(palette) {
+export function createDefaultState() {
   const layouts = {
-    title: titleSampleLayout(palette),
-    finale: finaleSampleLayout(palette)
+    title: titleSampleLayout(),
+    finale: finaleSampleLayout()
   };
   return {
     version: LAYOUT_VERSION,
@@ -669,7 +785,7 @@ export function createDefaultState(palette) {
     sections: SCENE_FRAMES.map(frame => ({
       key: frame,
       mode: frame === "title" ? "custom" : "a",
-      layout: layouts[frame] || createLayout([], palette)
+      layout: layouts[frame] || createLayout([])
     }))
   };
 }

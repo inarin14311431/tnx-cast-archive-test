@@ -388,3 +388,26 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
 - 「旧」= 生成箇所が `js/` と `act-showcase*.html` にないクラス(`.scene-progress` `.trailer-layout` `.cast-stage` `.scene-heading` `.data-metrics` `.trailer-visual` `.cast-chips` `.handout-file` `.scene-end` など)。
 - 旧セレクタの数え方: `act-showcase*.css` のクラス名を、複合セレクタの途中のもの(`body.x`・`h3.y`・`.a.b` の2つ目以降)も含めて取り出し、`js/`(全サブディレクトリ)と全HTMLに名前が出てこないものを数える(2026-10-26 時点で52クラス)。クラス名を取り出す正規表現で `.` の直前の文字を「単語の文字でない」ものに限ると、複合セレクタの途中のクラスを見落とすので避ける。「確証あり」(17)= 削除済み・生成されないことをテスト(`act-showcase-canonical`・`showcase-cinematic-layout-v2`・`act-showcase-neotokyo`)か資料が確認しているもの: `.scene-trailer` `.scene-handout` `.scene-cast` `.scene-data` `.scene-end` `.scene-progress`、`.poster-v2-nav`・`__item`、`__act-overview`・`-label`・`-copy`、`__overview-intro`・`-label`、`__trailer-definition`、`.cinematic-trailer-band`、`.showcase-cast-entry-pending`・`-reveal`。「確証が弱い」(35)= 名前がどこにもないだけのもの。2026-10-27 までに、js/・全HTML・scripts/・supabase/・config/・assets/・属性セレクタ・他のCSS・テスト・資料・git 履歴まで確かめ、すべて別PRで削除した(`.showcase-published-background-restored` は、これを読む規則をテストが検査していたので、同じ規則の生きているセレクタ側を見るようテストを直した)。確証が弱いまま残るものはない
 - 集計はクラス名による機械的な振り分けなので、数件程度の誤差がある(例: 最終ボードの `.poster-v2-handout-*` を含むセレクタ群は4と7の両方に数えたものがある)。集計スクリプトはリポジトリに置いていない(コードを変えない調査のため)。上の規則で再生成できる。
+
+## 8. カスタムパターンの形式("custom")
+
+自由配置の演出。パターン名は `custom`(全枠共通。title の作り込み `c` とは別)。形式と検証は `js/act-layout-core.js`(純粋関数、DOMなし)。
+**まだ再生しない**(`PLAYABLE_PATTERNS` に入れていないので、`scenes` で `custom` を指定しても `a` で再生する。指定そのものは保存・編集で残る)。
+
+- 保存先: `showcase_data.customScenes[frame]`(`frame` は `SCENE_FRAMES` の6つ)。値はレイアウト
+  `{ version: 1, canvas: { width: 1280, height: 720, background: { kind: "color", value } }, parts: [...] }`。
+- 読み出し: `resolveCustomScene(showcaseData, frame)`。使えなければ `null`(呼び出し側で `a` にする)。
+  使えないもの: データなし、version違い、parts が配列でない・空、未知の種別、上限超過(パーツ10・キャスト6)、`image` パーツを含む。
+  パーツ内の値の誤りは、丸めるか既定値にする。
+- 色: `"theme:<key>"`(テーマ追従。新規パーツの既定)または `"#rrggbb"`(固定)。`<key>` は `PALETTE_KEYS`。
+  描画時は `cssColor` で `var(--act-<key>)` にする(表示側がこの変数を定義する)。
+- 画像: キャスト立ち絵だけ。画像URLを入力する `image` パーツは使わない(エディタの試作では使える)。
+- キャスト枠の `slot`: 1〜6(出演順)、または `"pc"`(handout-assign の「今のPC」。他の枠では空)。
+- 変数(`FRAME_VARIABLES`)。値は `createVariableContext(model, { frame, pcIndex })` がアクト紹介の model から作る。
+  その枠で使えない変数と未知の変数は、書いたまま残す。置換結果は `textContent` で使う(HTMLにしない)。
+
+| 枠 | 使える変数 |
+|---|---|
+| 全枠 | `{{act.title}}` `{{act.ruler}}` `{{act.writer}}` `{{castN.name\|title\|player\|style}}`(N = 1〜6、出演順) |
+| `trailer` | `{{act.trailerTitle}}` `{{act.trailer}}` |
+| `handout-assign` | `{{pc.number}}` `{{pc.name}}` `{{pc.title}}` `{{pc.player}}` `{{pc.style}}` `{{pc.handout}}`(PC1人分のひな形を全PCに使う) |
