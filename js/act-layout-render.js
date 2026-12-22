@@ -6,11 +6,14 @@
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
+  PC_SLOT,
+  castForSlot,
+  cssColor,
   keyframesFor,
   normalizeImageUrl,
   partIsEmpty,
   resolveVars
-} from "./act-layout-core.js?v=b623db4d";
+} from "./act-layout-core.js?v=251487ec";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);
@@ -21,19 +24,19 @@ function element(doc, tag, className, text) {
 
 function applyFrameAndShadow(node, props) {
   if (props.shadowBlur > 0) {
-    node.style.boxShadow = `0 0 ${props.shadowBlur}px ${props.shadowColor}`
+    node.style.boxShadow = `0 0 ${props.shadowBlur}px ${cssColor(props.shadowColor)}`
       + (props.frameStyle === "neon"
-        ? `, inset 0 0 ${Math.round(props.shadowBlur * 0.7)}px ${props.shadowColor}`
+        ? `, inset 0 0 ${Math.round(props.shadowBlur * 0.7)}px ${cssColor(props.shadowColor)}`
         : "");
   }
-  if (props.frameStyle === "solid") node.style.border = `3px solid ${props.frameColor}`;
+  if (props.frameStyle === "solid") node.style.border = `3px solid ${cssColor(props.frameColor)}`;
   else if (props.frameStyle === "neon") {
-    node.style.border = `3px solid ${props.frameColor}`;
+    node.style.border = `3px solid ${cssColor(props.frameColor)}`;
     if (!props.shadowBlur) {
-      node.style.boxShadow = `0 0 20px ${props.frameColor}, inset 0 0 16px ${props.frameColor}`;
+      node.style.boxShadow = `0 0 20px ${cssColor(props.frameColor)}, inset 0 0 16px ${cssColor(props.frameColor)}`;
     }
   } else if (props.frameStyle === "double") {
-    node.style.border = `6px double ${props.frameColor}`;
+    node.style.border = `6px double ${cssColor(props.frameColor)}`;
   }
   if (props.glow > 0) {
     node.style.textShadow = `0 0 ${props.glow}px currentColor, `
@@ -51,8 +54,8 @@ function appendCorners(doc, node, color) {
 
 function castFace(doc, cast, props) {
   const face = element(doc, "div", `act-cast__face act-cast__face--${props.imageShape}`);
-  face.style.color = props.accentColor;
-  face.style.boxShadow = `inset 0 0 0 2px ${props.accentColor}`;
+  face.style.color = cssColor(props.accentColor);
+  face.style.boxShadow = `inset 0 0 0 2px ${cssColor(props.accentColor)}`;
   const imageUrl = normalizeImageUrl(cast?.imageUrl);
   if (imageUrl) {
     const img = element(doc, "img", "act-cast__image");
@@ -67,7 +70,7 @@ function castFace(doc, cast, props) {
 
 function castInfo(doc, cast, props) {
   const info = element(doc, "div", "act-cast__info");
-  info.append(element(doc, "p", "act-cast__slot", `CAST${props.slot}`));
+  info.append(element(doc, "p", "act-cast__slot", props.slot === PC_SLOT ? `PC${cast?.number ?? ""}` : `CAST${props.slot}`));
   if (cast) {
     if (props.showName) info.append(element(doc, "h4", "act-cast__name", cast.name));
     if (props.showTitle && cast.title) {
@@ -92,7 +95,7 @@ function castInfo(doc, cast, props) {
 function fillPart(doc, node, part, context) {
   const props = part.props;
   if (part.type === "title" || part.type === "text") {
-    node.style.color = props.color;
+    node.style.color = cssColor(props.color);
     node.style.fontSize = `${props.fontSize}px`;
     node.style.textAlign = props.align;
     if (part.type === "title") node.style.fontWeight = String(props.fontWeight);
@@ -102,8 +105,8 @@ function fillPart(doc, node, part, context) {
   }
   if (part.type === "cast") {
     node.classList.add(`act-cast--${props.pattern}`);
-    if (props.frameStyle === "none") node.style.borderColor = props.accentColor;
-    const cast = context?.casts?.[props.slot - 1] || null;
+    if (props.frameStyle === "none") node.style.borderColor = cssColor(props.accentColor);
+    const cast = castForSlot(props.slot, context);
     const info = castInfo(doc, cast, props);
     if (props.pattern === "name-only") node.append(info);
     else if (props.pattern === "banner") node.append(info, castFace(doc, cast, props));
@@ -130,28 +133,28 @@ function fillPart(doc, node, part, context) {
   }
   if (part.type === "decoration") {
     node.classList.add(`act-decoration--${props.shape}`);
-    node.style.color = props.color;
+    node.style.color = cssColor(props.color);
     node.style.opacity = String(props.opacity);
     if (props.shape === "line") {
       node.style.borderTopWidth = `${props.thickness}px`;
-      node.style.borderTopColor = props.color;
+      node.style.borderTopColor = cssColor(props.color);
     } else if (props.shape === "frame") {
       node.style.borderWidth = `${props.thickness}px`;
-      node.style.borderColor = props.color;
+      node.style.borderColor = cssColor(props.color);
     } else {
-      node.style.background = props.color;
+      node.style.background = cssColor(props.color);
     }
     return;
   }
   if (part.type === "badge") {
-    node.style.color = props.color;
-    node.style.background = props.backgroundColor;
+    node.style.color = cssColor(props.color);
+    node.style.background = cssColor(props.backgroundColor);
     node.style.fontSize = `${props.fontSize}px`;
     node.textContent = resolveVars(props.text, context).text;
     return;
   }
   if (part.type === "quote") {
-    node.style.color = props.color;
+    node.style.color = cssColor(props.color);
     node.style.fontSize = `${props.fontSize}px`;
     node.append(doc.createTextNode(resolveVars(props.text, context).text));
     if (props.speaker) {
@@ -164,9 +167,9 @@ function fillPart(doc, node, part, context) {
   }
   if (part.type === "effect") {
     node.classList.add(`act-effect--${props.kind}`);
-    node.style.color = props.color;
+    node.style.color = cssColor(props.color);
     node.style.opacity = String(props.opacity);
-    if (props.kind === "neon-frame") node.style.borderColor = props.color;
+    if (props.kind === "neon-frame") node.style.borderColor = cssColor(props.color);
   }
 }
 
@@ -187,7 +190,7 @@ export function createPartElement(part, context, { mode = "edit", selected = fal
   if (empty && part.props.hideIfEmpty) node.classList.add("act-part--empty-ghost");
   applyFrameAndShadow(node, part.props);
   fillPart(doc, node, part, context);
-  if (part.props.frameStyle === "corner") appendCorners(doc, node, part.props.frameColor);
+  if (part.props.frameStyle === "corner") appendCorners(doc, node, cssColor(part.props.frameColor));
   if (mode === "edit" && selected) {
     node.classList.add("act-part--selected");
     const handle = element(doc, "div", "act-part__handle");
@@ -203,7 +206,7 @@ export function renderLayout(stage, layout, context, options = {}) {
   const doc = stage.ownerDocument || document;
   stage.style.width = `${CANVAS_WIDTH}px`;
   stage.style.height = `${CANVAS_HEIGHT}px`;
-  stage.style.backgroundColor = layout.canvas.background.value;
+  stage.style.backgroundColor = cssColor(layout.canvas.background.value);
   stage.replaceChildren();
   const parts = [...layout.parts].sort((a, b) => a.z - b.z);
   for (const part of parts) {

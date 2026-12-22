@@ -23,6 +23,7 @@ import {
   MAX_CAST_SLOTS,
   MAX_PARTS,
   PALETTE_KEYS,
+  PC_SLOT,
   PART_TYPES,
   PART_TYPE_NAMES,
   VARIABLES,
@@ -37,14 +38,15 @@ import {
   nextZ,
   normalizeCastSlot,
   normalizeColor,
+  resolveColor,
   parseState,
   partIsEmpty,
   resolveVars,
   serializeState,
   validateState,
   withSectionMode
-} from "./act-layout-core.js?v=b623db4d";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=d8857898";
+} from "./act-layout-core.js?v=251487ec";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=c1d90473";
 import { SCENE_FRAMES } from "./act-showcase-scenes.js?v=ac403d62";
 import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=c50b5ce7";
 import { supabase } from "./supabase-client.js";
@@ -80,11 +82,11 @@ let castFetchState = "loading"; // loading | ready | failed
 function loadInitialState() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) return parseState(saved, palette);
+    if (saved) return parseState(saved);
   } catch (error) {
     console.warn("保存済みレイアウトを読み込めませんでした。初期状態で開きます。", error);
   }
-  return createDefaultState(palette);
+  return createDefaultState();
 }
 
 const section = () => state.sections.find(item => item.key === currentFrame);
@@ -114,7 +116,7 @@ function pushHistory() {
 }
 
 function restore(json) {
-  state = validateState(JSON.parse(json), palette);
+  state = validateState(JSON.parse(json));
   if (!state.sections.some(item => item.key === currentFrame)) currentFrame = "title";
   selectedId = null;
   render();
@@ -232,7 +234,9 @@ function layerLabel(part) {
   let detail = "";
   if (part.type === "cast") {
     const cast = state.casts[part.props.slot - 1];
-    detail = `CAST${part.props.slot}${cast ? ` ${cast.name}` : " 未登録"}`;
+    detail = part.props.slot === PC_SLOT
+      ? "今のPC"
+      : `CAST${part.props.slot}${cast ? ` ${cast.name}` : " 未登録"}`;
   } else {
     detail = resolveVars(part.props.text || "", context()).text
       || part.props.imageUrl || part.id;
@@ -379,7 +383,7 @@ function colorInput(value, onChange) {
   const wrap = element("div", "act-editor__row");
   const picker = element("input");
   picker.type = "color";
-  picker.value = normalizeColor(value, palette.cyan);
+  picker.value = resolveColor(normalizeColor(value, palette.cyan), palette);
   const text = element("input");
   text.value = normalizeColor(value, palette.cyan);
   picker.addEventListener("input", () => { text.value = picker.value; });
@@ -451,12 +455,16 @@ function renderProps() {
   if (part.type === "cast") {
     box.append(field("キャスト枠", selectInput(
       String(props.slot),
-      Array.from({ length: MAX_CAST_SLOTS }, (_, index) => {
-        const slot = index + 1;
-        const cast = state.casts[index];
-        return [String(slot), `CAST${slot}${cast ? `：${cast.name}` : "（未登録）"}`];
-      }),
-      v => { props.slot = Number(v); }
+      [
+        ...Array.from({ length: MAX_CAST_SLOTS }, (_, index) => {
+          const slot = index + 1;
+          const cast = state.casts[index];
+          return [String(slot), `CAST${slot}${cast ? `：${cast.name}` : "（未登録）"}`];
+        }),
+        // only a part that already follows the current PC (imported JSON) offers it
+        ...(props.slot === PC_SLOT ? [[PC_SLOT, "今のPC"]] : [])
+      ],
+      v => { props.slot = v === PC_SLOT ? PC_SLOT : Number(v); }
     )));
     box.append(field("枠パターン", selectInput(props.pattern, CAST_PATTERNS, v => {
       props.pattern = v;
@@ -719,7 +727,7 @@ function addPart(type) {
   }
   pushHistory();
   const offset = 80 + parts().length * 24;
-  const part = createPart(type, palette, { x: offset, y: offset });
+  const part = createPart(type, { x: offset, y: offset });
   if (type === "cast") {
     const used = new Set(parts().filter(item => item.type === "cast").map(item => item.props.slot));
     const free = [1, 2, 3, 4, 5, 6].find(slot => !used.has(slot));
@@ -881,7 +889,7 @@ function playPreview() {
 
 function importJsonText(text) {
   try {
-    const next = parseState(text, palette);
+    const next = parseState(text);
     pushHistory();
     state = next;
     selectedId = null;

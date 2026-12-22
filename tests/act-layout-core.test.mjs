@@ -7,10 +7,14 @@ import {
   MAX_PARTS,
   SCENE_FRAMES,
   canAddPart,
+  FRAME_VARIABLES,
+  PC_SLOT,
   clampNumber,
   createDefaultState,
   createLayout,
   createPart,
+  createVariableContext,
+  cssColor,
   isValidColor,
   isValidMode,
   keyframesFor,
@@ -21,11 +25,15 @@ import {
   normalizePart,
   parseState,
   partIsEmpty,
+  resolveColor,
+  resolveCustomScene,
   resolveVars,
   serializeState,
+  themeColor,
   validateState,
   withSectionMode
 } from "../js/act-layout-core.js";
+import { normalizeSceneSelection, resolveSceneComposition } from "../js/act-showcase-scenes.js";
 
 // The palette the editor resolves from the --act-* CSS tokens.
 const palette = {
@@ -51,15 +59,15 @@ test("modes: none / existing patterns / custom, with C only on the title frame",
 });
 
 test("default state covers the six frames and round-trips through JSON", () => {
-  const state = createDefaultState(palette);
+  const state = createDefaultState();
   assert.deepEqual(state.sections.map(section => section.key), [...SCENE_FRAMES]);
   assert.equal(state.sections.find(section => section.key === "title").mode, "custom");
-  const restored = parseState(serializeState(state), palette);
+  const restored = parseState(serializeState(state));
   assert.deepEqual(restored, state);
 });
 
 test("switching mode keeps the custom layout", () => {
-  const state = createDefaultState(palette);
+  const state = createDefaultState();
   const titleLayout = clone(state.sections.find(section => section.key === "title").layout);
   const asA = withSectionMode(state, "title", "a");
   assert.equal(asA.sections.find(section => section.key === "title").mode, "a");
@@ -74,32 +82,32 @@ test("switching mode keeps the custom layout", () => {
 });
 
 test("validate rejects unknown version, wrong section count/order and bad modes", () => {
-  const state = createDefaultState(palette);
-  assert.throws(() => validateState({ ...clone(state), version: 2 }, palette), /version/);
+  const state = createDefaultState();
+  assert.throws(() => validateState({ ...clone(state), version: 2 }), /version/);
   assert.throws(
-    () => validateState({ ...clone(state), sections: clone(state).sections.slice(0, 5) }, palette),
+    () => validateState({ ...clone(state), sections: clone(state).sections.slice(0, 5) }),
     /6構成/
   );
   const reordered = clone(state);
   [reordered.sections[0], reordered.sections[1]] = [reordered.sections[1], reordered.sections[0]];
-  assert.throws(() => validateState(reordered, palette), /key/);
+  assert.throws(() => validateState(reordered), /key/);
   const badMode = clone(state);
   badMode.sections[0].mode = "c";
-  assert.throws(() => validateState(badMode, palette), /modeが不正/);
+  assert.throws(() => validateState(badMode), /modeが不正/);
   const badLayoutVersion = clone(state);
   badLayoutVersion.sections[1].layout.version = 99;
-  assert.throws(() => validateState(badLayoutVersion, palette), /layout version/);
-  assert.throws(() => parseState("{not json", palette), /JSON/);
+  assert.throws(() => validateState(badLayoutVersion), /layout version/);
+  assert.throws(() => parseState("{not json"), /JSON/);
 });
 
 test("validate rejects part and cast limits instead of truncating", () => {
-  const state = createDefaultState(palette);
+  const state = createDefaultState();
   const tooMany = clone(state);
   const title = tooMany.sections.find(section => section.key === "title");
   while (title.layout.parts.length <= MAX_PARTS) {
     title.layout.parts.push(clone(title.layout.parts[0]));
   }
-  assert.throws(() => validateState(tooMany, palette), /パーツ上限/);
+  assert.throws(() => validateState(tooMany), /パーツ上限/);
 
   const tooManyCasts = clone(state);
   const finale = tooManyCasts.sections.find(section => section.key === "finale");
@@ -108,20 +116,18 @@ test("validate rejects part and cast limits instead of truncating", () => {
     type: "cast",
     props: { slot: index + 1 }
   }));
-  assert.throws(() => validateState(tooManyCasts, palette), /cast上限/);
+  assert.throws(() => validateState(tooManyCasts), /cast上限/);
 });
 
 test("canAddPart stops at the total and cast limits with a reason", () => {
   const full = createLayout(
-    Array.from({ length: MAX_PARTS }, () => createPart("text", palette)),
-    palette
+    Array.from({ length: MAX_PARTS }, () => createPart("text"))
   );
   assert.equal(canAddPart(full, "text").ok, false);
   assert.match(canAddPart(full, "text").reason, /10個まで/);
 
   const castFull = createLayout(
-    Array.from({ length: MAX_CAST_PARTS }, () => createPart("cast", palette)),
-    palette
+    Array.from({ length: MAX_CAST_PARTS }, () => createPart("cast"))
   );
   assert.equal(canAddPart(castFull, "cast").ok, false);
   assert.match(canAddPart(castFull, "cast").reason, /cast枠は6個まで/);
@@ -159,12 +165,12 @@ test("normalizePart clamps geometry/animation and validates enums", () => {
       glow: -1
     },
     animation: { kind: "explode", delayMs: 99999, durationMs: -1, easing: "bounce" }
-  }, 0, palette);
+  }, 0);
   assert.equal(part.w, CANVAS_WIDTH);
   assert.equal(part.h, 40);
   assert.equal(part.x, CANVAS_WIDTH - 40);
   assert.equal(part.y, -part.h + 40);
-  assert.equal(part.props.color, palette.cyan);
+  assert.equal(part.props.color, "theme:cyan");
   assert.equal(part.props.fontSize, 160);
   assert.equal(part.props.fontWeight, 800);
   assert.equal(part.props.align, "left");
@@ -180,7 +186,7 @@ test("normalizePart clamps geometry/animation and validates enums", () => {
 
 test("normalizePart validates decoration.shape, image.fit, lineHeight and cast enums", () => {
   const decoration = normalizePart(
-    { type: "decoration", props: { shape: "star", opacity: 5, thickness: 0 } }, 0, palette
+    { type: "decoration", props: { shape: "star", opacity: 5, thickness: 0 } }, 0
   );
   assert.equal(decoration.props.shape, "bar");
   assert.equal(decoration.props.opacity, 1);
@@ -188,23 +194,23 @@ test("normalizePart validates decoration.shape, image.fit, lineHeight and cast e
 
   const image = normalizePart(
     { type: "image", props: { imageUrl: "javascript:alert(1)", fit: "fill", radius: 999 } },
-    0, palette
+    0
   );
   assert.equal(image.props.imageUrl, "");
   assert.equal(image.props.fit, "cover");
   assert.equal(image.props.radius, 80);
 
   const legacyImage = normalizePart(
-    { type: "image", props: { imageId: "https://example.test/a.png" } }, 0, palette
+    { type: "image", props: { imageId: "https://example.test/a.png" } }, 0
   );
   assert.equal(legacyImage.props.imageUrl, "https://example.test/a.png");
 
-  const text = normalizePart({ type: "text", props: { lineHeight: 99 } }, 0, palette);
+  const text = normalizePart({ type: "text", props: { lineHeight: 99 } }, 0);
   assert.equal(text.props.lineHeight, 3);
 
   const cast = normalizePart(
     { type: "cast", props: { slot: 99, pattern: "huge", imageShape: "star", showName: "yes" } },
-    0, palette
+    0
   );
   assert.equal(cast.props.slot, 6);
   assert.equal(cast.props.pattern, "card");
@@ -212,7 +218,7 @@ test("normalizePart validates decoration.shape, image.fit, lineHeight and cast e
   assert.equal(cast.props.showName, false);
   assert.equal(cast.props.showTitle, true);
 
-  assert.throws(() => normalizePart({ type: "video" }, 0, palette), /未知のパーツ種別/);
+  assert.throws(() => normalizePart({ type: "video" }, 0), /未知のパーツ種別/);
 });
 
 test("image URLs keep only http(s)", () => {
@@ -224,18 +230,18 @@ test("image URLs keep only http(s)", () => {
 });
 
 test("canvas background survives validation and bad values fall back", () => {
-  const state = createDefaultState(palette);
+  const state = createDefaultState();
   const custom = clone(state);
   custom.sections[1].layout.canvas.background = { kind: "color", value: "#123456" };
   assert.equal(
-    validateState(custom, palette).sections[1].layout.canvas.background.value,
+    validateState(custom).sections[1].layout.canvas.background.value,
     "#123456"
   );
   const broken = clone(state);
   broken.sections[1].layout.canvas.background = { kind: "image", value: "https://x.test" };
   assert.equal(
-    validateState(broken, palette).sections[1].layout.canvas.background.value,
-    palette.bg
+    validateState(broken).sections[1].layout.canvas.background.value,
+    "theme:bg"
   );
 });
 
@@ -267,43 +273,43 @@ test("partIsEmpty follows cast assignment and variable resolution", () => {
     act: { title: "" },
     casts: [{ name: "円", title: "", player: "", style: "", imageUrl: "" }, null, null, null, null, null]
   };
-  const cast1 = createPart("cast", palette, { props: { slot: 1 } });
-  const cast2 = createPart("cast", palette, { props: { slot: 2 } });
+  const cast1 = createPart("cast", { props: { slot: 1 } });
+  const cast2 = createPart("cast", { props: { slot: 2 } });
   assert.equal(partIsEmpty(cast1, context), false);
   assert.equal(partIsEmpty(cast2, context), true);
 
-  const title = createPart("title", palette, { props: { text: "{{act.title}}" } });
+  const title = createPart("title", { props: { text: "{{act.title}}" } });
   assert.equal(partIsEmpty(title, context), true);
-  const plain = createPart("title", palette, { props: { text: "固定" } });
+  const plain = createPart("title", { props: { text: "固定" } });
   assert.equal(partIsEmpty(plain, context), false);
-  const quote = createPart("quote", palette, {
+  const quote = createPart("quote", {
     props: { text: "台詞", speaker: "{{cast2.name}}" }
   });
   assert.equal(partIsEmpty(quote, context), true);
-  const decoration = createPart("decoration", palette);
+  const decoration = createPart("decoration");
   assert.equal(partIsEmpty(decoration, context), false);
 });
 
 test("cast slots validate to six entries and drop empty slots", () => {
-  const state = createDefaultState(palette);
+  const state = createDefaultState();
   const raw = clone(state);
   raw.casts = [{ name: "円", imageUrl: "javascript:x" }, { name: "" }];
-  const validated = validateState(raw, palette);
+  const validated = validateState(raw);
   assert.equal(validated.casts.length, 6);
   assert.equal(validated.casts[0].name, "円");
   assert.equal(validated.casts[0].imageUrl, "");
   assert.equal(validated.casts[1], null);
   const tooMany = clone(state);
   tooMany.casts = Array.from({ length: 7 }, () => null);
-  assert.throws(() => validateState(tooMany, palette), /casts/);
+  assert.throws(() => validateState(tooMany), /casts/);
 });
 
 test("movePartZ swaps with the neighbour and stops at the ends", () => {
   const layout = createLayout([
-    createPart("title", palette),
-    createPart("text", palette),
-    createPart("badge", palette)
-  ], palette);
+    createPart("title"),
+    createPart("text"),
+    createPart("badge")
+  ]);
   const [first, second] = layout.parts;
   assert.equal(movePartZ(layout, first.id, -1), false);
   assert.equal(movePartZ(layout, first.id, 1), true);
@@ -318,4 +324,117 @@ test("keyframes exist for every animation kind", () => {
   }
   assert.equal(keyframesFor("fade")[0].opacity, 0);
   assert.equal(keyframesFor("unknown")[0].opacity, 1);
+});
+
+test("colours keep theme references and #rrggbb, and nothing else", () => {
+  assert.equal(normalizeColor("theme:pink", "#000000"), "theme:pink");
+  assert.equal(normalizeColor("#ABCDEF", "theme:cyan"), "#abcdef");
+  for (const bad of ["theme:red", "theme:", "THEME:pink", "theme:__proto__", "var(--act-pink)", "#0ef", 5, null]) {
+    assert.equal(normalizeColor(bad, "theme:cyan"), "theme:cyan", String(bad));
+  }
+  assert.throws(() => normalizeColor("x", "theme:nope"), TypeError);
+  assert.throws(() => themeColor("nope"), TypeError);
+  assert.equal(cssColor("theme:gold"), "var(--act-gold)");
+  assert.equal(cssColor("#123456"), "#123456");
+  assert.equal(resolveColor("theme:gold", palette), palette.gold);
+  assert.equal(resolveColor("#123456", palette), "#123456");
+});
+
+test("new parts follow the theme; stored hex colours are kept", () => {
+  const part = createPart("badge");
+  assert.equal(part.props.color, "theme:bg");
+  assert.equal(part.props.backgroundColor, "theme:gold");
+  assert.equal(part.props.frameColor, "theme:cyan");
+  assert.equal(createLayout([]).canvas.background.value, "theme:bg");
+  const stored = normalizePart({ type: "title", props: { color: "#FF2A6D" } }, 0);
+  assert.equal(stored.props.color, "#ff2a6d");
+});
+
+const showcaseModel = {
+  actName: "題名",
+  rulerName: "RL名",
+  scenarioWriterName: "作者",
+  trailerTitle: "予告",
+  trailer: "<b>本文</b>",
+  casts: [
+    {
+      slot: "CAST 03",
+      fullName: "“五度の恩寵” 円",
+      meta: [{ label: "PLAYER", value: "稲荷秋" }],
+      styles: [{ label: "カタナ◎" }, { label: "フェイト●" }],
+      imageUrl: "https://example.test/a.png",
+      handout: { title: "H", body: " 依頼だ。 " }
+    },
+    { fullName: "名無し", meta: [{ label: "PLAYER", value: "—" }] }
+  ]
+};
+
+test("frame variables come from the showcase model", () => {
+  const trailer = createVariableContext(showcaseModel, { frame: "trailer" });
+  assert.equal(
+    resolveVars("{{act.title}}/{{act.ruler}}/{{act.writer}}/{{act.trailerTitle}}/{{act.trailer}}", trailer).text,
+    "題名/RL名/作者/予告/<b>本文</b>"
+  );
+  assert.equal(
+    resolveVars("{{cast1.title}}|{{cast1.name}}|{{cast1.player}}|{{cast1.style}}|{{cast2.name}}", trailer).text,
+    "五度の恩寵|円|稲荷秋|カタナ◎ / フェイト●|名無し"
+  );
+  assert.equal(resolveVars("{{cast2.player}}", trailer).empty, true);
+
+  const assign = createVariableContext(showcaseModel, { frame: "handout-assign", pcIndex: 0 });
+  assert.equal(
+    resolveVars("{{pc.number}} {{pc.name}} {{pc.title}} {{pc.player}} {{pc.style}} {{pc.handout}}", assign).text,
+    "3 円 五度の恩寵 稲荷秋 カタナ◎ / フェイト● 依頼だ。"
+  );
+  const second = createVariableContext(showcaseModel, { frame: "handout-assign", pcIndex: 1 });
+  assert.equal(resolveVars("{{pc.number}}{{pc.name}}", second).text, "2名無し");
+});
+
+test("a frame leaves the variables it cannot use as written", () => {
+  const title = createVariableContext(showcaseModel, { frame: "title", pcIndex: 0 });
+  const text = "{{act.trailer}} {{pc.name}} {{cast1.handout}}";
+  assert.deepEqual(resolveVars(text, title), { text, empty: false, missing: [] });
+  assert.ok(FRAME_VARIABLES.trailer.includes("{{act.trailer}}"));
+  assert.ok(!FRAME_VARIABLES.title.includes("{{act.trailer}}"));
+  assert.ok(FRAME_VARIABLES["handout-assign"].includes("{{pc.handout}}"));
+  assert.deepEqual(Object.keys(FRAME_VARIABLES), [...SCENE_FRAMES]);
+});
+
+test("a cast part can follow the current PC", () => {
+  const part = normalizePart({ type: "cast", props: { slot: PC_SLOT } }, 0);
+  assert.equal(part.props.slot, PC_SLOT);
+  const assign = createVariableContext(showcaseModel, { frame: "handout-assign", pcIndex: 1 });
+  assert.equal(partIsEmpty(part, assign), false);
+  assert.equal(partIsEmpty(part, createVariableContext(showcaseModel, { frame: "title" })), true);
+});
+
+test("resolveCustomScene returns a validated layout or null", () => {
+  const layout = createLayout([createPart("title"), createPart("cast", { props: { slot: PC_SLOT } })]);
+  const data = { customScenes: { "handout-assign": layout } };
+  assert.deepEqual(resolveCustomScene(clone(data), "handout-assign"), layout);
+  assert.equal(resolveCustomScene(data, "title"), null);
+  assert.equal(resolveCustomScene(data, "nope"), null);
+  for (const bad of [
+    undefined, null, {}, { customScenes: null }, { customScenes: [] },
+    ...[
+      "x", [], {}, { ...layout, version: 2 }, { ...layout, parts: "x" }, { ...layout, parts: [] },
+      { ...layout, parts: [null] }, { ...layout, parts: [{ type: "video" }] },
+      { ...layout, parts: [{ type: "toString" }] },
+      { ...layout, parts: Array.from({ length: MAX_PARTS + 1 }, () => ({ type: "text" })) },
+      { ...layout, parts: [createPart("image", { props: { imageUrl: "https://example.test/a.png" } })] }
+    ].map(title => ({ customScenes: { title } }))
+  ]) {
+    assert.equal(resolveCustomScene(bad, "title"), null, JSON.stringify(bad));
+  }
+});
+
+test("image parts stay available to the editor prototype", () => {
+  const state = createDefaultState();
+  state.sections[0].layout = createLayout([createPart("image")]);
+  assert.equal(validateState(state).sections[0].layout.parts[0].type, "image");
+});
+
+test("a composition keeps custom but does not play it yet", () => {
+  assert.deepEqual(normalizeSceneSelection({ title: "custom" }), { title: "custom" });
+  assert.equal(resolveSceneComposition({ scenes: { title: "custom" } }).title, "a");
 });
