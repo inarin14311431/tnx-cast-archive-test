@@ -14,7 +14,7 @@ import {
   normalizePortraitUrl,
   partIsEmpty,
   resolveVars
-} from "./act-layout-core.js?v=e7ca16d9";
+} from "./act-layout-core.js?v=d4565cb5";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);

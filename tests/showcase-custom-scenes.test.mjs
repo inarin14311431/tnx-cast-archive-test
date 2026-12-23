@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createLayout, createPart, resolveCustomScene } from "../js/act-layout-core.js";
+import { createLayout, createPart, parseSceneFile, resolveCustomScene, serializeSceneFile } from "../js/act-layout-core.js";
 import { fieldWithLayout, formatCustomScenesField, parseCustomScenesField, readCustomScene } from "../js/showcase-custom-scenes.js";
 
 const layout = text => createLayout([createPart("text", { id: "t", props: { text } })]);
@@ -27,4 +27,16 @@ test("the editor result replaces one frame only and plays on the showcase page",
 test("reading says whether a frame has a layout", () => {
   assert.deepEqual(readCustomScene("", "title"), { layout: null });
   assert.match(readCustomScene(JSON.stringify({ title: { version: 9, parts: [] } }), "title").error, /version/);
+});
+
+test("a scene file round-trips, and a file from someone else is validated", () => {
+  const made = parseSceneFile(serializeSceneFile(layout("会心作"), "title"), "finale");
+  assert.equal(made.parts[0].props.text, "会心作");
+  assert.equal(parseSceneFile(JSON.stringify(layout("素のレイアウト")), "title").parts.length, 1);
+  const state = { sections: [{ key: "title", layout: layout("エディタの保存") }] };
+  assert.equal(parseSceneFile(JSON.stringify(state), "title").parts[0].props.text, "エディタの保存");
+  assert.throws(() => parseSceneFile(JSON.stringify(state), "ready"), /レイアウト/);
+  assert.throws(() => parseSceneFile(serializeSceneFile(createLayout([createPart("image", { id: "i" })]), "title"), "title"), /画像/);
+  assert.throws(() => parseSceneFile("x", "title"), /JSON/);
+  assert.throws(() => parseSceneFile(" ".repeat(200001), "title"), /大きすぎ/);
 });

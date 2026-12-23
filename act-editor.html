@@ -2,12 +2,12 @@
 <html lang="ja">
 <head>
   <!-- modulepreload:start -->
-  <link rel="modulepreload" href="./js/act-layout-core.js?v=e7ca16d9">
+  <link rel="modulepreload" href="./js/act-layout-core.js?v=d4565cb5">
   <link rel="modulepreload" href="./js/act-showcase-scenes.js?v=a4f64116">
   <link rel="modulepreload" href="./js/showcase-cast-number.js?v=944a948e">
-  <link rel="modulepreload" href="./js/act-layout-render.js?v=f4567ba6">
-  <link rel="modulepreload" href="./js/showcase-scene-selector.js?v=5ad61551">
-  <link rel="modulepreload" href="./js/showcase-custom-scenes.js?v=3ccb9131">
+  <link rel="modulepreload" href="./js/act-layout-render.js?v=d38bb1fd">
+  <link rel="modulepreload" href="./js/showcase-scene-selector.js?v=eac9fb4f">
+  <link rel="modulepreload" href="./js/showcase-custom-scenes.js?v=7a6f3256">
   <link rel="modulepreload" href="./js/showcase-generator-summary.js?v=5485bc1c">
   <link rel="modulepreload" href="./js/supabase-client.js">
   <link rel="modulepreload" href="./js/vendor/supabase-js.js">
@@ -29,7 +29,7 @@
   <div class="act-editor" id="act-editor">
     <header class="act-editor__toolbar">
       <h1 class="act-editor__title">アクト紹介 自由配置エディタ<small>ACT LAYOUT EDITOR (PROTOTYPE)</small></h1>
-      <span class="act-editor__embed" id="act-embed" hidden><b id="act-embed-title"></b><button type="button" id="act-embed-apply">生成画面に反映</button><button type="button" id="act-embed-close">閉じる</button></span>
+      <span class="act-editor__embed" id="act-embed" hidden><b id="act-embed-title"></b><button type="button" id="act-embed-apply">生成画面に反映</button><button type="button" id="act-embed-export">JSON保存</button><button type="button" id="act-embed-import">JSON読み込み</button><input type="file" id="act-embed-file" accept="application/json,.json" hidden><button type="button" id="act-embed-close">閉じる</button></span>
       <button type="button" id="act-undo">↩ 戻す</button>
       <button type="button" id="act-redo">↪ 進む</button>
       <button type="button" id="act-play">▶ プレビュー再生</button>
@@ -82,6 +82,6 @@
       </aside>
     </main>
   </div>
-  <script type="module" src="./js/act-editor.js?v=0a9b7ef1"></script>
+  <script type="module" src="./js/act-editor.js?v=1e95fae8"></script>
 </body>
 </html>

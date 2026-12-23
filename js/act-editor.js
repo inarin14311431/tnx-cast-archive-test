@@ -42,16 +42,18 @@ import {
   normalizeCastSlot,
   normalizeColor,
   resolveColor,
+  parseSceneFile,
   parseState,
   partIsEmpty,
   resolveVars,
+  serializeSceneFile,
   serializeState,
   validateState,
   withSectionMode
-} from "./act-layout-core.js?v=e7ca16d9";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=f4567ba6";
+} from "./act-layout-core.js?v=d4565cb5";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=d38bb1fd";
 import { SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
-import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=5ad61551";
+import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=eac9fb4f";
 import { supabase } from "./supabase-client.js";
 import { uploadManualImage, validateManualImage } from "./showcase-manual-image.js?v=775d7987";
 
@@ -941,14 +943,14 @@ $("act-export").addEventListener("click", () => {
   message("JSONを書き出しました。");
 });
 $("act-import").addEventListener("click", () => importJsonText($("act-json").value));
-$("act-download").addEventListener("click", () => {
-  const blob = new Blob([serializeState(state)], { type: "application/json" });
+function downloadJson(json, name) {
   const anchor = document.createElement("a");
-  anchor.href = URL.createObjectURL(blob);
-  anchor.download = "act-layout-v1.json";
+  anchor.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  anchor.download = name;
   anchor.click();
   URL.revokeObjectURL(anchor.href);
-});
+}
+$("act-download").addEventListener("click", () => downloadJson(serializeState(state), "act-layout-v1.json"));
 $("act-load-file").addEventListener("change", async event => {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -977,6 +979,25 @@ if (EMBED) {
   $("act-editor").classList.add("is-embedded");
   $("act-embed").hidden = false;
   $("act-embed-apply").addEventListener("click", () => toParent({ type: "act-editor:apply", layout: layout() }));
+  $("act-embed-export").addEventListener("click", () => {
+    downloadJson(serializeSceneFile(layout(), currentFrame), `act-scene-${currentFrame}.json`);
+  });
+  $("act-embed-import").addEventListener("click", () => $("act-embed-file").click());
+  $("act-embed-file").addEventListener("change", async event => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const next = parseSceneFile(await file.text(), currentFrame);
+      pushHistory();
+      section().layout = next;
+      selectedId = null;
+      render();
+      message("JSONを読み込みました。「戻す」で元に戻せます。");
+    } catch (error) {
+      message(`読み込みエラー: ${error.message}`, "error");
+    }
+  });
   $("act-embed-close").addEventListener("click", () => {
     if (JSON.stringify(layout()) !== openedLayout && !confirm("変更を反映せずに閉じますか？")) return;
     toParent({ type: "act-editor:close" });
