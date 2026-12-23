@@ -13,6 +13,8 @@ import {
   clampNumber,
   createDefaultState,
   createLayout,
+  TYPE_MAX_MS,
+  typeDurationMs,
   createPart,
   createVariableContext,
   cssColor,
@@ -649,4 +651,13 @@ test("the glitch effect blends on the outer part, where the canvas is behind it"
   const css = await readFile(new URL("../css-next/pages/act-showcase-patterns.css", import.meta.url), "utf8");
   assert.match(css, /\.act-part--effect:has\(> \.act-effect--glitch\) \{\s*mix-blend-mode: screen;/);
   assert.doesNotMatch(css.match(/\n\.act-effect--glitch \{[^}]*\}/)[0], /mix-blend-mode/);
+});
+
+test("a typing text part keeps its speed in range and reports how long it types", () => {
+  const make = props => normalizeLayout(createLayout([createPart("text", { id: "t", props })]), "title").parts[0];
+  assert.equal(make({ text: "x" }).props.typewriter, false);
+  assert.equal(make({ typeCharMs: 1 }).props.typeCharMs, 10);
+  assert.equal(typeDurationMs(make({ text: "abc", typeCharMs: 100 }), {}), 0);
+  assert.equal(typeDurationMs(make({ text: "が\u{1F600}a", typewriter: true, typeCharMs: 100 }), {}), 300);
+  assert.equal(typeDurationMs(make({ text: "x".repeat(2000), typewriter: true, typeCharMs: 500 }), {}), TYPE_MAX_MS);
 });

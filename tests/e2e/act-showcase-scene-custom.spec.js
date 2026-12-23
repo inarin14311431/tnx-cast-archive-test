@@ -74,3 +74,26 @@ test("a frame whose layout cannot be used plays pattern A", async ({ page }) => 
   await expect(page.locator(".neotokyo-sequence__screen--title")).toBeVisible({ timeout: 20_000 });
   await expect(screen(page, "title")).toHaveCount(0);
 });
+
+test("a typing text part appears character by character and keeps its place", async ({ page }) => {
+  const typed = { ...heading("あいうえおかきくけこさしすせそたちつてと"), id: "typed" };
+  typed.props = { ...typed.props, typewriter: true, typeCharMs: 200 };
+  await open(page, data({ customScenes: { ...customScenes, title: layout([typed]) } }));
+  const part = screen(page, "title").locator(".act-part--text");
+  await expect(part.locator(".act-text__rest")).not.toBeEmpty({ timeout: 20_000 });
+  // the size only: the screen itself is still sliding in
+  const size = () => part.locator(".act-text__content").evaluate(node => [node.offsetWidth, node.offsetHeight]);
+  const before = await size();
+  await expect(part.locator(".act-text__typed")).toHaveText("あいうえおかきくけこさしすせそたちつてと", { timeout: 15_000 });
+  await expect(part.locator(".act-text__rest")).toBeEmpty();
+  expect(await size()).toEqual(before);
+});
+
+test("with reduced motion the whole text is there at once", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const typed = heading("全文を最初から出す");
+  typed.props = { ...typed.props, typewriter: true, typeCharMs: 500 };
+  await open(page, data({ customScenes: { ...customScenes, title: layout([typed]) } }));
+  await expect(screen(page, "title")).toContainText("全文を最初から出す", { timeout: 20_000 });
+  await expect(screen(page, "title").locator(".act-text__rest")).toHaveCount(0);
+});

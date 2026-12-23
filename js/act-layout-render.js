@@ -16,8 +16,10 @@ import {
   partFilter,
   partIsEmpty,
   partTransform,
-  resolveVars
-} from "./act-layout-core.js?v=e0728d5e";
+  resolveVars,
+  splitCharacters,
+  typingMs
+} from "./act-layout-core.js?v=bd80c648";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);
@@ -334,6 +336,42 @@ export function renderLayout(stage, layout, context, options = {}) {
 
 // Plays the entrance animations of the visible parts already rendered in the
 // stage (preview mode). With reduced motion every part simply appears.
+// Types a part's text spans one character at a time. The text not yet typed stays in the layout (hidden), so lines
+// do not move; a part that scrolls follows the last typed character. Stops by itself once the node leaves the page.
+function typeText(node, { delayMs, charMs }) {
+  const body = node.querySelector(".act-part__body");
+  const doc = node.ownerDocument;
+  const view = doc.defaultView;
+  const runs = [...node.querySelectorAll(".act-text__content, .act-quote__speaker")].map(span => {
+    const chars = splitCharacters(span.textContent);
+    const typed = element(doc, "span", "act-text__typed");
+    const rest = element(doc, "span", "act-text__rest", chars.join(""));
+    span.replaceChildren(typed, rest);
+    return { chars, typed, rest, shown: 0 };
+  });
+  const total = runs.reduce((sum, run) => sum + run.chars.length, 0);
+  if (!total) return;
+  const step = typingMs(total, charMs) / total;
+  const start = view.performance.now() + delayMs;
+  const frame = now => {
+    if (!node.isConnected) return;
+    let left = Math.min(total, Math.max(0, Math.floor((now - start) / step)));
+    const done = left === total;
+    for (const run of runs) {
+      const shown = Math.min(left, run.chars.length);
+      left -= shown;
+      if (shown === run.shown) continue;
+      run.shown = shown;
+      run.typed.textContent = run.chars.slice(0, shown).join("");
+      run.rest.textContent = run.chars.slice(shown).join("");
+      const end = run.typed.offsetTop + run.typed.offsetHeight;
+      if (body.scrollHeight > body.clientHeight) body.scrollTop = Math.max(0, end - body.clientHeight);
+    }
+    if (!done) view.requestAnimationFrame(frame);
+  };
+  view.requestAnimationFrame(frame);
+}
+
 export function playLayoutPreview(stage, layout, context, { reducedMotion = false } = {}) {
   const animations = [];
   for (const part of layout.parts) {
@@ -341,6 +379,7 @@ export function playLayoutPreview(stage, layout, context, { reducedMotion = fals
     if (partIsEmpty(part, context) && part.props.hideIfEmpty) continue;
     const node = stage.querySelector(`[data-part-id="${CSS.escape(part.id)}"]`);
     if (!node || typeof node.animate !== "function") continue;
+    if (part.props.typewriter && !reducedMotion) typeText(node, { delayMs: part.animation.delayMs, charMs: part.props.typeCharMs });
     animations.push(node.animate(
       keyframesFor(reducedMotion ? "none" : part.animation.kind, part.props),
       {

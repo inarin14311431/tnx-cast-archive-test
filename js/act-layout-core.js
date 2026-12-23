@@ -259,7 +259,9 @@ function textEffectProps() {
     gradientColor: themeColor("pink"),
     writingMode: "horizontal",
     letterSpacing: 0,
-    italic: false
+    italic: false,
+    typewriter: false,
+    typeCharMs: 60
   };
 }
 
@@ -605,6 +607,8 @@ function normalizeProps(type, rawProps) {
     props.writingMode = enumValue(raw.writingMode, writingModeValues, defaults.writingMode);
     props.letterSpacing = clampNumber(raw.letterSpacing ?? defaults.letterSpacing, -2, 60);
     props.italic = raw.italic === true;
+    props.typewriter = raw.typewriter === true;
+    props.typeCharMs = clampNumber(raw.typeCharMs ?? defaults.typeCharMs, 10, 500);
   }
 
   return props;
@@ -894,6 +898,31 @@ export function clipCssFor(clip) {
     default:
       return {};
   }
+}
+
+// ---- Typewriter -----------------------------------------------------------
+// A text part with props.typewriter shows its characters one by one, starting after the entrance delay.
+
+// A long text types faster instead of taking longer than this.
+export const TYPE_MAX_MS = 30000;
+
+// The characters as a reader counts them (an emoji or a kana with a combining mark is one).
+export function splitCharacters(text) {
+  const source = String(text ?? "");
+  if (typeof Intl === "undefined" || !Intl.Segmenter) return Array.from(source);
+  return Array.from(new Intl.Segmenter("ja").segment(source), item => item.segment);
+}
+
+export function typingMs(count, charMs) {
+  return Math.min(TYPE_MAX_MS, count * charMs);
+}
+
+// How long a part's typing takes in this context; 0 when it does not type.
+export function typeDurationMs(part, context) {
+  if (!part.props.typewriter || !TEXT_PART_TYPES.includes(part.type)) return 0;
+  const texts = [resolveVars(part.props.text, context).text];
+  if (part.type === "quote" && part.props.speaker) texts.push(`— ${resolveVars(part.props.speaker, context).text}`);
+  return typingMs(texts.reduce((sum, text) => sum + splitCharacters(text).length, 0), part.props.typeCharMs);
 }
 
 // ---- Animation ------------------------------------------------------------

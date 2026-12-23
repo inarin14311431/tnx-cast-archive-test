@@ -420,6 +420,9 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
 - 文字パーツ(`title` `text` `badge` `quote`)の `props`: `textStrokeWidth`(0〜12)と `textStrokeColor`、
   `gradientText`(真なら文字色→`gradientColor` のグラデーション。バッジの地色は残る)、
   `writingMode`(`horizontal` / `vertical`)、`letterSpacing`(-2〜60px)、`italic`。傾きは共通の `rotation` / `skewX`。
+- 文字パーツの1文字ずつ表示: `typewriter`(真偽)と `typeCharMs`(1文字あたり10〜500ms、既定60)。出現の遅延の後に打ち始め、
+  台詞は本文→話者の順。まだ出ていない文字も場所は取る(改行位置は動かない)。1パーツは最長30秒(長文はその中で速くなる)。
+  `prefers-reduced-motion` では全文を最初から出す。
 - `effect` パーツのループ: `props.loop`(`none` `scan-flow` `sparkle-drift` `neon-flicker` `pulse`)と
   `loopDurationMs`(500〜20000)。出現アニメーションとは別枠の CSS アニメーションで、
   `prefers-reduced-motion` では止まる。
