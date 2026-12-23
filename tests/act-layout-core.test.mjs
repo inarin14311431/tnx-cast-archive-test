@@ -14,6 +14,15 @@ import {
   createDefaultState,
   createLayout,
   TYPE_MAX_MS,
+  cameraIsStill,
+  cameraKeyframes,
+  effectiveTextAnim,
+  motionKeyframes,
+  normalizeCamera,
+  normalizePartMotion,
+  normalizeTransition,
+  textAnimDurationMs,
+  transitionKeyframes,
   typeDurationMs,
   createPart,
   createVariableContext,
@@ -660,4 +669,102 @@ test("a typing text part keeps its speed in range and reports how long it types"
   assert.equal(typeDurationMs(make({ text: "abc", typeCharMs: 100 }), {}), 0);
   assert.equal(typeDurationMs(make({ text: "が\u{1F600}a", typewriter: true, typeCharMs: 100 }), {}), 300);
   assert.equal(typeDurationMs(make({ text: "x".repeat(2000), typewriter: true, typeCharMs: 500 }), {}), TYPE_MAX_MS);
+});
+
+test("camera, transition and part motion default to still and clamp", () => {
+  const layout = createLayout([]);
+  assert.equal(cameraIsStill(layout.canvas.camera), true);
+  assert.deepEqual(cameraKeyframes(layout.canvas.camera), []);
+  assert.equal(layout.canvas.transition.kind, "none");
+  assert.deepEqual(transitionKeyframes(layout.canvas.transition), []);
+  assert.equal(createPart("title").motion.kind, "none");
+  assert.deepEqual(motionKeyframes(createPart("title")), []);
+
+  const camera = normalizeCamera({
+    fromScale: 99, toScale: 0, fromX: -9999, toY: 9999, fromRotate: -99,
+    shake: 99, delayMs: -5, durationMs: 99999, easing: "bounce"
+  });
+  assert.deepEqual(camera, {
+    fromScale: 2.5, toScale: 0.5, fromX: -640, fromY: 0, toX: 0, toY: 640,
+    fromRotate: -15, toRotate: 0, shake: 40, delayMs: 0, durationMs: 30000,
+    easing: "ease-in-out"
+  });
+  assert.equal(normalizeCamera("nope").fromScale, 1);
+  assert.deepEqual(normalizeTransition({ kind: "spin", durationMs: 99999, color: "nope" }),
+    { kind: "none", durationMs: 5000, color: "theme:bg" });
+  assert.deepEqual(normalizePartMotion({ kind: "orbit", amplitude: 999, periodMs: 1, phaseDeg: 999 }),
+    { kind: "orbit", amplitude: 200, periodMs: 300, phaseDeg: 360 });
+  assert.equal(normalizePartMotion({ kind: "teleport" }).kind, "none");
+});
+
+test("old layouts without camera/transition/motion/textAnim still read", () => {
+  const old = clone(createLayout([createPart("title", { id: "t" })]));
+  delete old.canvas.camera;
+  delete old.canvas.transition;
+  delete old.parts[0].motion;
+  delete old.parts[0].props.textAnim;
+  delete old.parts[0].props.textAnimCharMs;
+  const layout = normalizeLayout(old, "title");
+  assert.equal(cameraIsStill(layout.canvas.camera), true);
+  assert.equal(layout.canvas.transition.kind, "none");
+  assert.equal(layout.parts[0].motion.kind, "none");
+  assert.equal(layout.parts[0].props.textAnim, "none");
+  assert.equal(layout.parts[0].props.textAnimCharMs, 60);
+  // and a layout using them survives a round trip
+  const fancy = clone(layout);
+  fancy.canvas.camera = { fromScale: 1.18, toScale: 1, fromX: -40, toX: 0, shake: 6, durationMs: 5000 };
+  fancy.canvas.transition = { kind: "diagonal-wipe", durationMs: 650, color: "theme:pink" };
+  fancy.parts[0].motion = { kind: "float", amplitude: 14, periodMs: 3600, phaseDeg: 90 };
+  fancy.parts[0].props.textAnim = "scramble";
+  const restored = normalizeLayout(clone(fancy), "title");
+  assert.equal(restored.canvas.camera.fromScale, 1.18);
+  assert.equal(restored.canvas.transition.kind, "diagonal-wipe");
+  assert.equal(restored.parts[0].motion.kind, "float");
+  assert.equal(restored.parts[0].props.textAnim, "scramble");
+  assert.ok(resolveCustomScene({ customScenes: { title: fancy } }, "title"));
+});
+
+test("motion, camera and transition keyframes move and keep the base transform", () => {
+  const part = createPart("badge", {
+    props: { rotation: -6 },
+    motion: { kind: "sway-x", amplitude: 20, periodMs: 2000, phaseDeg: 90 }
+  });
+  const frames = motionKeyframes(part);
+  assert.equal(frames.length, 17);
+  assert.match(frames[0].transform, /^translateX\(20px\) rotate\(-6deg\)$/);
+  assert.equal(frames.at(-1).transform, frames[0].transform);
+  const spin = motionKeyframes(createPart("shape", { motion: { kind: "spin", phaseDeg: 30 } }));
+  assert.equal(spin[0].transform, "rotate(30deg)");
+  assert.equal(spin.at(-1).transform, "rotate(390deg)");
+  const orbit = motionKeyframes(createPart("effect", { motion: { kind: "orbit", amplitude: 10 } }));
+  assert.match(orbit[0].transform, /^translate\(10px, 0px\)$/);
+
+  const zoom = cameraKeyframes({ fromScale: 1.2, toScale: 1, fromX: -30, toX: 0, durationMs: 4000 });
+  assert.equal(zoom.length, 2);
+  assert.match(zoom[0].transform, /translate\(-30px, 0px\).*scale\(1\.2\)/);
+  assert.match(zoom[1].transform, /translate\(0px, 0px\).*scale\(1\)/);
+  const shaken = cameraKeyframes({ shake: 12, durationMs: 800 });
+  assert.ok(shaken.length > 10);
+  assert.match(shaken.at(-1).transform, /translate\(0px, 0px\)/);
+
+  for (const kind of ["diagonal-wipe", "glitch", "flash", "fade-black"]) {
+    assert.ok(transitionKeyframes({ kind }).length >= 2, kind);
+  }
+  assert.equal(transitionKeyframes({ kind: "flash" }).at(-1).opacity, 0);
+});
+
+test("text animation kinds normalise, win over typewriter and report duration", () => {
+  const make = props => normalizeLayout(createLayout([createPart("text", { id: "t", props })]), "title").parts[0];
+  assert.equal(make({}).props.textAnim, "none");
+  assert.equal(make({ textAnim: "explode" }).props.textAnim, "none");
+  assert.equal(make({ textAnimCharMs: 1 }).props.textAnimCharMs, 10);
+  const scramble = make({ text: "abcd", typewriter: true, textAnim: "scramble", textAnimCharMs: 50 });
+  assert.equal(effectiveTextAnim(scramble), "scramble");
+  assert.equal(textAnimDurationMs(scramble, {}), 200);
+  assert.equal(typeDurationMs(scramble, {}), 200);
+  const stagger = make({ text: "abc", textAnim: "stagger-bounce", textAnimCharMs: 100 });
+  assert.equal(effectiveTextAnim(stagger), "stagger-bounce");
+  assert.equal(textAnimDurationMs(stagger, {}), 300);
+  assert.equal(effectiveTextAnim(make({ typewriter: true })), "typewriter");
+  assert.equal(effectiveTextAnim(normalizePart({ type: "cast", props: {} }, 0)), "none");
 });

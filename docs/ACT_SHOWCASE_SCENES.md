@@ -426,6 +426,21 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
 - `effect` パーツのループ: `props.loop`(`none` `scan-flow` `sparkle-drift` `neon-flicker` `pulse`)と
   `loopDurationMs`(500〜20000)。出現アニメーションとは別枠の CSS アニメーションで、
   `prefers-reduced-motion` では止まる。
+- 動き続けるアニメーション: 全パーツの `motion`(`{ kind, amplitude, periodMs, phaseDeg }`)。
+  `kind` は `none` `float`(漂う) `sway-x` / `sway-y`(往復) `orbit`(円運動) `pulse-scale`(拡大縮小)
+  `spin`(回転)。`amplitude` 0〜200px(拡大縮小では強さ)、`periodMs` 300〜30000、`phaseDeg` -360〜360。
+  出現アニメーションが終わってから始まり、場面が替わるまで繰り返す。基本の回転・傾斜は残る。
+- カメラワーク: `canvas.camera`(`{ fromScale, toScale, fromX, fromY, toX, toY, fromRotate, toRotate,
+  shake, delayMs, durationMs, easing }`)。背景とパーツ全体を、開始の画角から終了の画角へ動かす
+  (倍率0.5〜2.5、パン±640px、傾き±15度、`shake` は減衰する画面シェイク0〜40px)。
+  既定値は動かない。再生時間の計算(`animationLength`)に含める。
+- 入りのトランジション: `canvas.transition`(`{ kind, durationMs, color }`)。`kind` は `none`
+  `diagonal-wipe` `glitch` `flash` `fade-black`、`durationMs` 0〜5000。場面の入りに重ねて再生する。
+- 文字アニメーション: 文字パーツの `props.textAnim`(`none` `scramble` `stagger-bounce`
+  `stagger-slide`)と `textAnimCharMs`(10〜500、既定60)。`none` 以外のときは1文字ずつ表示
+  (`typewriter`)より優先し、同時には動かない。出現の遅延の後に始まる。
+- 上の動きはすべて `prefers-reduced-motion` では再生しない(文字は全文を最初から出す)。
+  欠けた `camera` / `transition` / `motion` / `textAnim` は既定値になる(旧JSONはそのまま読める)。
 - キャスト枠の `slot`: 1〜6(出演順)、または `"pc"`(handout-assign の「今のPC」。他の枠では空)。
 - 変数(`FRAME_VARIABLES`)。値は `createVariableContext(model, { frame, pcIndex })` がアクト紹介の model から作る。
   その枠で使えない変数と未知の変数は、書いたまま残す。置換結果は `textContent` で使う(HTMLにしない)。

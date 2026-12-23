@@ -23,3 +23,15 @@ test("the animation length counts the visible animated parts", () => {
   const still = createLayout([createPart("text", { animation: { kind: "none", delayMs: 5000 } })]);
   assert.equal(animationLength(still), 0);
 });
+
+test("the animation length counts the camera, transition and text animation", () => {
+  const fancy = createLayout([createPart("title", {
+    props: { text: "abcd", textAnim: "scramble", textAnimCharMs: 100 },
+    animation: { delayMs: 200, durationMs: 300 },
+    motion: { kind: "float", periodMs: 30000 }
+  })]);
+  fancy.canvas.camera = { fromScale: 1.15, toScale: 1, delayMs: 100, durationMs: 4000 };
+  fancy.canvas.transition = { kind: "flash", durationMs: 700 };
+  // camera 4100 beats text 200+400 and transition 700; looping motion is ignored
+  assert.equal(animationLength(fancy, { act: {}, casts: [] }), 4100);
+});
