@@ -534,6 +534,16 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
   color: transparent;
 }
 
+/* gradient letters are transparent, so the title's text-shadow glow is drawn as a filter instead */
+.act-part__body--title:has(> .act-text--gradient) {
+  text-shadow: none;
+  filter: drop-shadow(0 0 9px currentColor);
+}
+
+.act-text__rest {
+  visibility: hidden;
+}
+
 .act-shape__fill {
   position: absolute;
   inset: 0;

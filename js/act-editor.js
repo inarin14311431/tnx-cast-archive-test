@@ -57,13 +57,14 @@ import {
   serializeState,
   validateState,
   withSectionMode
-} from "./act-layout-core.js?v=e0728d5e";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=2376d4e8";
+} from "./act-layout-core.js?v=bd80c648";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=916359c1";
 import { SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
-import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=263359cd";
+import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=a1999510";
 import { supabase } from "./supabase-client.js";
 import { uploadManualImage, validateManualImage } from "./showcase-manual-image.js?v=775d7987";
 
+const DECORATION_LABELS = [["bar", "バー"], ["line", "線"], ["frame", "枠"]];
 const STORAGE_KEY = "tnx-act-layout-editor-v1";
 const $ = id => document.getElementById(id);
 // Opened by the showcase generator in a dialog (?embed=1): one frame's custom layout, previewed with the act being made,
@@ -260,7 +261,9 @@ function layerLabel(part) {
       ? "今のPC"
       : `CAST${part.props.slot}${cast ? ` ${cast.name}` : " 未登録"}`;
   } else if (part.type === "shape" || part.type === "effect" || part.type === "decoration") {
-    detail = part.props.shape || part.props.kind || part.id;
+    const names = part.type === "shape" ? SHAPE_KINDS : part.type === "effect" ? EFFECT_KINDS : DECORATION_LABELS;
+    const value = part.type === "effect" ? part.props.kind : part.props.shape;
+    detail = names.find(([key]) => key === value)?.[1] || part.id;
   } else {
     detail = resolveVars(part.props.text || "", context()).text
       || part.props.imageUrl || part.id;
@@ -438,8 +441,10 @@ function checkInput(value, onChange) {
 }
 
 // Canvas background: colour / gradient / image. Switching kind keeps the
-// values already entered. An image background is a typed URL like an image
+// values already entered (remembered per frame while the editor is open). An image background is a typed URL like an image
 // part, so the embedded (publishing) editor does not offer it.
+const backgroundMemory = new Map();
+
 function renderBackgroundFields(box) {
   const background = layout().canvas.background;
   box.append(element("h3", "", "キャンバス背景"));
@@ -447,7 +452,8 @@ function renderBackgroundFields(box) {
     ? BACKGROUND_KINDS.filter(([kind]) => kind !== "image")
     : BACKGROUND_KINDS;
   box.append(field("背景の種類", selectInput(background.kind, kinds, kind => {
-    const current = layout().canvas.background;
+    const current = { ...backgroundMemory.get(currentFrame), ...layout().canvas.background };
+    backgroundMemory.set(currentFrame, current);
     if (kind === "gradient") {
       layout().canvas.background = {
         kind,
@@ -588,7 +594,7 @@ function renderProps() {
   }
   if (part.type === "decoration") {
     box.append(field("形", selectInput(
-      props.shape, [["bar", "バー"], ["line", "線"], ["frame", "枠"]], v => { props.shape = v; }
+      props.shape, DECORATION_LABELS, v => { props.shape = v; }
     )));
   }
   if (part.type === "shape") {
@@ -655,6 +661,10 @@ function renderProps() {
     })));
     box.append(field("字間px", numberInput(
       props.letterSpacing, -2, 60, v => { props.letterSpacing = v; }, 0.5
+    )));
+    box.append(field("1文字ずつ表示", checkInput(props.typewriter, v => { props.typewriter = v; })));
+    box.append(field("速度：1文字あたりms（小さいほど速い）", numberInput(
+      props.typeCharMs, 10, 500, v => { props.typeCharMs = v; }, 10
     )));
   }
 
@@ -1092,6 +1102,7 @@ window.addEventListener("resize", fitStage);
 function openEmbedded({ frame, layout: opened, error, model }) {
   if (!SCENE_FRAMES.includes(frame)) return;
   embedModel = model || { casts: [] };
+  backgroundMemory.clear();
   state = createDefaultState();
   const casts = createVariableContext(embedModel, { frame }).casts;
   state.casts = casts;
