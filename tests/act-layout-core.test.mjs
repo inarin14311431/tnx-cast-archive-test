@@ -768,3 +768,11 @@ test("text animation kinds normalise, win over typewriter and report duration", 
   assert.equal(effectiveTextAnim(make({ typewriter: true })), "typewriter");
   assert.equal(effectiveTextAnim(normalizePart({ type: "cast", props: {} }, 0)), "none");
 });
+
+test("a camera framing that is zoomed from start to end is still applied", () => {
+  const frames = cameraKeyframes({ fromScale: 1.5, toScale: 1.5 });
+  assert.ok(frames.length > 0);
+  assert.equal(frames[0].transform, frames.at(-1).transform);
+  assert.match(frames[0].transform, /scale\(1\.5\)/);
+  assert.equal(cameraIsStill({ fromScale: 1.5, toScale: 1.5 }), true);
+});

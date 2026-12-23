@@ -1153,7 +1153,8 @@ export function motionKeyframes(part) {
 // jitter sampled into the frames, so it settles by the end of the move.
 export function cameraKeyframes(camera) {
   const c = normalizeCamera(camera);
-  if (cameraIsStill(c)) return [];
+  // a framing that never moves still has to be applied when it is not the plain one (e.g. zoomed from start to end)
+  if (cameraIsStill(c) && c.fromScale === 1 && !c.fromX && !c.fromY && !c.fromRotate) return [];
   const samples = c.shake ? 24 : 1;
   const frames = [];
   for (let i = 0; i <= samples; i += 1) {

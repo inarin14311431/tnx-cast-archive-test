@@ -27,7 +27,7 @@ import {
   resolveVars,
   splitCharacters,
   typingMs
-} from "./act-layout-core.js?v=6c0576bd";
+} from "./act-layout-core.js?v=138d70ee";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);
@@ -348,7 +348,8 @@ export function renderLayout(stage, layout, context, options = {}) {
   const transition = normalizeTransition(layout.canvas.transition);
   if (transition.kind !== "none") {
     const overlay = element(doc, "div", `act-canvas__transition act-transition--${transition.kind}`);
-    overlay.style.backgroundColor = cssColor(transition.color);
+    // the glitch draws its stripes in currentColor: a solid background of the same colour would hide them
+    if (transition.kind !== "glitch") overlay.style.backgroundColor = cssColor(transition.color);
     overlay.style.color = cssColor(transition.color);
     overlay.style.visibility = "hidden";
     stage.append(overlay);
@@ -441,13 +442,13 @@ function staggerText(node, { delayMs, charMs, kind }) {
   const animations = [];
   let index = 0;
   for (const run of runs) {
-    const spans = run.chars.map(char => {
-      const span = element(run.doc, "span", "act-text__char", char === " " ? "\u00a0" : char);
-      return span;
-    });
-    run.span.replaceChildren(...spans);
-    for (const span of spans) {
-      if (typeof span.animate === "function") {
+    // a line break stays a break: inside an inline-block it would not break the line
+    const nodes = run.chars.map(char => (char === "\n"
+      ? element(run.doc, "br")
+      : element(run.doc, "span", "act-text__char", char === " " ? "\u00a0" : char)));
+    run.span.replaceChildren(...nodes);
+    for (const span of nodes) {
+      if (span.tagName !== "BR" && typeof span.animate === "function") {
         animations.push(span.animate(
           kind === "stagger-bounce"
             ? [
@@ -475,17 +476,23 @@ function staggerText(node, { delayMs, charMs, kind }) {
 
 export function playLayoutPreview(stage, layout, context, { reducedMotion = false } = {}) {
   const animations = [];
-  if (!reducedMotion) {
-    const camera = normalizeCamera(layout.canvas.camera);
-    const world = stage.querySelector(".act-canvas__world");
-    if (world && !cameraIsStill(camera) && typeof world.animate === "function") {
-      animations.push(world.animate(cameraKeyframes(camera), {
+  const camera = normalizeCamera(layout.canvas.camera);
+  const world = stage.querySelector(".act-canvas__world");
+  const framing = cameraKeyframes(camera);
+  if (world && framing.length) {
+    if (cameraIsStill(camera)) {
+      // a fixed framing is composition, not movement: applied with reduced motion too
+      world.style.transform = framing[0].transform;
+    } else if (!reducedMotion && typeof world.animate === "function") {
+      animations.push(world.animate(framing, {
         delay: camera.delayMs,
         duration: Math.max(1, camera.durationMs),
         easing: camera.easing,
         fill: "both"
       }));
     }
+  }
+  if (!reducedMotion) {
     const transition = normalizeTransition(layout.canvas.transition);
     const overlay = stage.querySelector(".act-canvas__transition");
     if (overlay && transition.kind !== "none" && typeof overlay.animate === "function") {
@@ -532,7 +539,8 @@ export function playLayoutPreview(stage, layout, context, { reducedMotion = fals
       animations.push(node.animate(motionKeyframes(part), {
         delay: part.animation.delayMs + part.animation.durationMs,
         duration: motion.periodMs,
-        easing: motion.kind === "spin" ? "linear" : "ease-in-out",
+        // the frames already follow a sine; easing each cycle again would slow it down at every loop point
+        easing: "linear",
         iterations: Infinity
       }));
     }
