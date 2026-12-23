@@ -26,13 +26,13 @@ document.documentElement.dataset.showcaseGeneratorState = "loading";
 
 // The frame around the form (step navigation, checklist, export dialog) starts loading at once, beside the core modules, so its
 // controls answer early. It only reads and shows what the core modules write; a failure here leaves the form usable.
-void import("./showcase-generator-shell.js?v=43c8fb6b").catch(error => reportOptionalModuleError("generator-shell", error));
+void import("./showcase-generator-shell.js?v=dd71fd52").catch(error => reportOptionalModuleError("generator-shell", error));
 
 async function initializeShowcaseGenerator() {
   try {
     // Guest persistence must be registered before mode-specific publishing so
     // both standard and cinematic buttons save the same supporting-cast data.
-    await import("./showcase-generator-v3.js?v=f0cc8d7c");
+    await import("./showcase-generator-v3.js?v=87aae8d6");
     await import("./showcase-act-subtitle.js?v=501b7a5b");
     await import("./showcase-scenario-writer.js?v=e4750a02");
     await import("./showcase-dedicated-output.js?v=cdd8099e");
@@ -40,7 +40,7 @@ async function initializeShowcaseGenerator() {
     // Before the guest bridge and the publisher: a publish click generates the HTML first, then reaches them.
     await import("./showcase-publish-flow.js?v=f06815e0");
     await import("./showcase-guest-publish-bridge.js?v=809b92f6");
-    await import("./showcase-dynamic-publish-v3.js?v=b2dfc9c1");
+    await import("./showcase-dynamic-publish-v3.js?v=bcb250a1");
     await import("./showcase-publish-result.js?v=c6d62277");
     await import("./showcase-publish-url-canonicalizer.js?v=d365d9fd");
     document.documentElement.dataset.showcaseGeneratorState = "ready";
@@ -65,10 +65,10 @@ async function initializeShowcaseGenerator() {
 
   try {
     await import("./showcase-output-normalizer.js?v=cea76d1b");
-    await import("./showcase-scene-selector.js?v=526d3921");
-    await import("./showcase-edit-restore.js?v=41c510f3");
+    await import("./showcase-scene-selector.js?v=5ad61551");
+    await import("./showcase-edit-restore.js?v=44186001");
     // After the restore: the copy fills the rows with its helpers (the same module instance).
-    await import("./showcase-copy-from-public.js?v=c334bfea");
+    await import("./showcase-copy-from-public.js?v=1de44b39");
     await import("./showcase-delete.js?v=3f62ca3a");
     await import("./showcase-owned-list.js?v=71944577");
   } catch (error) {

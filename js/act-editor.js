@@ -15,6 +15,7 @@ import {
   CANVAS_WIDTH,
   CAST_PATTERNS,
   CAST_PATTERN_SIZES,
+  FRAME_VARIABLES,
   EFFECT_KINDS,
   FRAME_STYLES,
   HISTORY_LIMIT,
@@ -30,7 +31,9 @@ import {
   canAddPart,
   clampNumber,
   createDefaultState,
+  createLayout,
   createPart,
+  createVariableContext,
   isValidColor,
   modesForFrame,
   movePartZ,
@@ -48,12 +51,17 @@ import {
 } from "./act-layout-core.js?v=e7ca16d9";
 import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=f4567ba6";
 import { SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
-import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=526d3921";
+import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=5ad61551";
 import { supabase } from "./supabase-client.js";
 import { uploadManualImage, validateManualImage } from "./showcase-manual-image.js?v=775d7987";
 
 const STORAGE_KEY = "tnx-act-layout-editor-v1";
 const $ = id => document.getElementById(id);
+// Opened by the showcase generator in a dialog (?embed=1): one frame's custom layout, previewed with the act being made,
+// returned with postMessage. Nothing is read from or written to the standalone editor's saved state.
+const EMBED = new URLSearchParams(location.search).has("embed") && window.parent !== window;
+let embedModel = null;
+let openedLayout = "";
 
 // The default palette comes from the --act-* tokens in act-editor.css.
 function readActPalette() {
@@ -80,6 +88,7 @@ let publicCasts = [];
 let castFetchState = "loading"; // loading | ready | failed
 
 function loadInitialState() {
+  if (EMBED) return createDefaultState();
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) return parseState(saved);
@@ -93,10 +102,13 @@ const section = () => state.sections.find(item => item.key === currentFrame);
 const layout = () => section().layout;
 const parts = () => layout().parts;
 const selectedPart = () => parts().find(part => part.id === selectedId) || null;
-const context = () => ({ act: state.act, casts: state.casts });
+const context = () => (embedModel
+  ? createVariableContext(embedModel, { frame: currentFrame, pcIndex: currentFrame === "handout-assign" ? 0 : undefined })
+  : { act: state.act, casts: state.casts });
 const isCustom = () => section().mode === "custom";
 
 function autosave() {
+  if (EMBED) return;
   try {
     localStorage.setItem(STORAGE_KEY, serializeState(state));
   } catch (error) {
@@ -202,7 +214,8 @@ function renderPalette() {
   const paletteBox = $("act-palette");
   paletteBox.replaceChildren();
   const castCount = parts().filter(part => part.type === "cast").length;
-  for (const type of PART_TYPE_NAMES) {
+  // Custom scenes show cast portraits only: no image part with a typed URL.
+  for (const type of PART_TYPE_NAMES.filter(name => !(EMBED && name === "image"))) {
     const check = canAddPart(layout(), type);
     const button = element(
       "button", "",
@@ -233,7 +246,7 @@ function layerLabel(part) {
   const base = PART_TYPES[part.type].label;
   let detail = "";
   if (part.type === "cast") {
-    const cast = state.casts[part.props.slot - 1];
+    const cast = context().casts[part.props.slot - 1];
     detail = part.props.slot === PC_SLOT
       ? "今のPC"
       : `CAST${part.props.slot}${cast ? ` ${cast.name}` : " 未登録"}`;
@@ -346,7 +359,7 @@ function variableArea(value, onChange) {
   wrap.append(area);
   wrap.append(element("div", "act-editor__var-head", "変数（クリックで挿入）"));
   const box = element("div", "act-editor__var-box");
-  for (const variable of VARIABLES) {
+  for (const variable of EMBED ? FRAME_VARIABLES[currentFrame] : VARIABLES) {
     const button = element("button", "", variable);
     button.type = "button";
     button.addEventListener("click", () => {
@@ -944,5 +957,37 @@ $("act-load-file").addEventListener("change", async event => {
 });
 window.addEventListener("resize", fitStage);
 
-render();
-loadPublicCasts();
+function openEmbedded({ frame, layout: opened, error, model }) {
+  if (!SCENE_FRAMES.includes(frame)) return;
+  embedModel = model || { casts: [] };
+  state = createDefaultState();
+  const casts = createVariableContext(embedModel, { frame }).casts;
+  state.casts = casts;
+  currentFrame = frame;
+  state = withSectionMode(state, frame, "custom");
+  section().layout = opened || createLayout([]);
+  openedLayout = JSON.stringify(layout());
+  $("act-embed-title").textContent = SCENE_FRAME_LABELS[frame] || frame;
+  render();
+  if (error) message(`保存されているレイアウトを読み込めません(${error})。反映すると上書きします。`, "warn");
+}
+
+if (EMBED) {
+  const toParent = data => window.parent.postMessage(data, location.origin);
+  $("act-editor").classList.add("is-embedded");
+  $("act-embed").hidden = false;
+  $("act-embed-apply").addEventListener("click", () => toParent({ type: "act-editor:apply", layout: layout() }));
+  $("act-embed-close").addEventListener("click", () => {
+    if (JSON.stringify(layout()) !== openedLayout && !confirm("変更を反映せずに閉じますか？")) return;
+    toParent({ type: "act-editor:close" });
+  });
+  window.addEventListener("message", event => {
+    if (event.source !== window.parent || event.origin !== location.origin) return;
+    if (event.data?.type === "act-editor:open") openEmbedded(event.data);
+  });
+  render();
+  toParent({ type: "act-editor:ready" });
+} else {
+  render();
+  loadPublicCasts();
+}

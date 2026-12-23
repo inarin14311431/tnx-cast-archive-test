@@ -392,8 +392,7 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
 ## 8. カスタムパターンの形式("custom")
 
 自由配置の演出。パターン名は `custom`(全枠共通。title の作り込み `c` とは別)。形式と検証は `js/act-layout-core.js`(純粋関数、DOMなし)。
-豪華版で再生する(`js/act-showcase-custom.js`。構成が `custom` を指定した時だけ読み込む)。生成画面には選択肢がなく、
-`customScenes` を書き込む画面もまだ無い(公開し直すと `customScenes` は残らない)。
+豪華版で再生する(`js/act-showcase-custom.js`。構成が `custom` を指定した時だけ読み込む)。書き込むのは生成画面(8.2)。
 
 - 保存先: `showcase_data.customScenes[frame]`(`frame` は `SCENE_FRAMES` の6つ)。値はレイアウト
   `{ version: 1, canvas: { width: 1280, height: 720, background: { kind: "color", value } }, parts: [...] }`。
@@ -420,3 +419,14 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
 - 導入の5枠: ボタンと進捗は A と同じ。`loading` は自動で次へ進む。`handout-assign` は PC ごとに1画面。
 - `finale`: ヒーローだけを置き換える。下のキャストボードは A のまま(root の印も `a`)。
 - 使えないレイアウト、モジュールの読み込み失敗は、その枠を `a` にする。
+
+### 8.2 生成画面からの編集
+
+- 「演出の構成」で枠を「カスタム」にすると「レイアウトを編集」が出る(`js/showcase-custom-scenes.js`)。
+  `act-editor.html?embed=1` を全画面のダイアログで開き、postMessage(同一オリジンだけ)でやり取りする。
+- 埋め込み時のエディタ: その1枠だけを編集する。画像パーツ・JSONの出し入れ・キャストの割り当ては出さず、
+  プレビューには生成画面の今の入力(アクト名・キャスト・ハンドアウトなど)を使う。`handout-assign` は PC1 で表示する。
+  単体で開いた時の自動保存は読み書きしない。
+- 結果は隠し欄 `#showcase-custom-scenes` に持ち、公開で `showcase_data.customScenes` に入れる。読み込み直し(編集)で欄に戻す。
+  別のパターンに変えた枠のレイアウトも残す。読めないレイアウト(新しい版など)は、エディタで反映するまで書き換えない。
+- 制限: 公開前にページを再読み込みすると消える(ほかの入力と同じ)。エディタの色はエディタ自身の配色で、紹介テーマの色ではない。

@@ -126,12 +126,12 @@ test("the scene composition is folded, tagged as deluxe-only, and shows its summ
   await host.locator("summary").click();
   const rows = host.locator(".scene-choice");
   await expect(rows).toHaveCount(6);
-  await expect(rows.nth(0).locator("button")).toHaveText(["A 標準", "B:起動ターミナル"]);
-  await expect(rows.nth(1).locator("button")).toHaveText(["A 標準", "B:タイトルカード", "C:シネマスコープ"]);
-  await expect(rows.nth(2).locator("button")).toHaveText(["A 標準", "B:縦組み"]);
-  await expect(rows.nth(3).locator("button")).toHaveText(["A 標準", "B:ポートレート先行"]);
-  await expect(rows.nth(4).locator("button")).toHaveText(["A 標準", "B:ポートレート中央"]);
-  await expect(rows.nth(5).locator("button")).toHaveText(["A 標準", "B:キービジュアル"]);
+  await expect(rows.nth(0).locator(".scene-choice__buttons button")).toHaveText(["A 標準", "B:起動ターミナル", "カスタム"]);
+  await expect(rows.nth(1).locator(".scene-choice__buttons button")).toHaveText(["A 標準", "B:タイトルカード", "C:シネマスコープ", "カスタム"]);
+  await expect(rows.nth(2).locator(".scene-choice__buttons button")).toHaveText(["A 標準", "B:縦組み", "カスタム"]);
+  await expect(rows.nth(3).locator(".scene-choice__buttons button")).toHaveText(["A 標準", "B:ポートレート先行", "カスタム"]);
+  await expect(rows.nth(4).locator(".scene-choice__buttons button")).toHaveText(["A 標準", "B:ポートレート中央", "カスタム"]);
+  await expect(rows.nth(5).locator(".scene-choice__buttons button")).toHaveText(["A 標準", "B:キービジュアル", "カスタム"]);
 
   await sceneButton(page, "title", "b").click();
   await sceneButton(page, "ready", "b").click();

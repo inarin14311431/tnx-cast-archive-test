@@ -28,7 +28,7 @@ test("the generator offers six composition choices: the loading, title, trailer,
   const frames = ["loading", "title", "trailer", "handout-assign", "ready", "finale"];
   const names = { loading: "B:起動ターミナル", title: "B:タイトルカード", trailer: "B:縦組み", "handout-assign": "B:ポートレート先行", ready: "B:ポートレート中央", finale: "B:キービジュアル" };
   for (const frame of frames) {
-    await expect(host.locator(`button[data-scene-frame="${frame}"]`)).toHaveText(frame === "title" ? ["A 標準", names[frame], "C:シネマスコープ"] : ["A 標準", names[frame]]);
+    await expect(host.locator(`button[data-scene-frame="${frame}"]`)).toHaveText(frame === "title" ? ["A 標準", names[frame], "C:シネマスコープ", "カスタム"] : ["A 標準", names[frame], "カスタム"]);
     await expect(button(page, frame, "a")).toHaveAttribute("aria-pressed", "true");
     await expect(button(page, frame, "b")).toHaveAttribute("aria-pressed", "false");
   }

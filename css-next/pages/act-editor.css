@@ -387,3 +387,16 @@
     max-height: none;
   }
 }
+
+/* opened by the showcase generator (?embed=1): one frame's layout only */
+.act-editor.is-embedded .act-editor__standalone {
+  display: none;
+}
+
+.act-editor__embed:not([hidden]) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-right: 8px;
+}

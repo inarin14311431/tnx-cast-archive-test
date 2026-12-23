@@ -6,7 +6,8 @@ import {
   formatSceneSelectionField,
   parseSceneSelectionField
 } from "./act-showcase-scenes.js?v=a4f64116";
-import { summarizeScenes } from "./showcase-generator-summary.js?v=aa6bc728";
+import { mountCustomScenes } from "./showcase-custom-scenes.js?v=3ccb9131";
+import { summarizeScenes } from "./showcase-generator-summary.js?v=5485bc1c";
 
 // The scene composition choice of the generator (docs/ACT_SHOWCASE_SCENES.md section 6 #6): one row of buttons ("A 標準" / "B:<name>")
 // per scene frame that can play more than one pattern. The choice lives in the hidden field #showcase-scenes (JSON, see act-showcase-scenes.js);
@@ -27,7 +28,7 @@ export const SCENE_FRAME_LABELS = Object.freeze({
 // The frames that have a real choice: those that can play at least two patterns, in frame order.
 export function selectableFrames(patterns = SCENE_PATTERNS) {
   return SCENE_FRAMES
-    .map(frame => ({ frame, patterns: (patterns?.[frame] || []).filter(pattern => pattern !== CUSTOM_PATTERN) }))
+    .map(frame => ({ frame, patterns: patterns?.[frame] || [] }))
     .filter(item => item.patterns.length > 1);
 }
 
@@ -58,6 +59,7 @@ export const SCENE_PATTERN_NAMES = Object.freeze({
 });
 
 export function patternLabel(frame, pattern) {
+  if (pattern === CUSTOM_PATTERN) return "カスタム";
   const upper = String(pattern).toUpperCase();
   if (pattern === DEFAULT_SCENE_PATTERN) return `${upper} 標準`;
   const name = SCENE_PATTERN_NAMES[frame]?.[pattern];
@@ -154,4 +156,10 @@ export function mountSceneSelector({ host, field, patterns = SCENE_PATTERNS, doc
 mountSceneSelector({
   host: globalThis.document?.querySelector("#showcase-scene-composition"),
   field: globalThis.document?.querySelector("#showcase-scenes")
+});
+// After the rows exist: the "edit the layout" controls of the custom pattern.
+mountCustomScenes({
+  host: globalThis.document?.querySelector("#showcase-scene-composition"),
+  scenesField: globalThis.document?.querySelector("#showcase-scenes"),
+  field: globalThis.document?.querySelector("#showcase-custom-scenes")
 });
