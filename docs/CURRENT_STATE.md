@@ -40,8 +40,11 @@ AIや新規担当者が「何が完了済みで、何が途中か」を誤認し
   (security definer、作成者本人のアクトの `act_participants.cast_order` だけ更新、anon不可を確認)。既存データは
   `20261017anoyuuhi` の1行(CAST 01→02)だけを個別に修正した。「履歴のみ登録」の過去分は正しい番号が残っていないため
   未修正(再登録で直る)。ロールバックはmigration先頭のコメント。
-- DB: migration `20261223_act_ruler_participation.sql`(アクト紹介の「RLとして参加」)は**未適用**。適用するまで、生成画面でチェックを入れた公開・履歴登録は失敗し、
-  参加アクト一覧のRLの記録は出ない(チェックなしの動きは変わらない)。本番への同期は適用のあとに行う。
+- DB: migration `20261223_act_ruler_participation.sql`(アクト紹介の「RLとして参加」)は**適用済み**(2026-12-23、共有DB
+  `koprmbkoftuuffslhsvt`、`apply_migration`。利用者の許可を得て適用)。`acts` に `ruler_participation`・`ruler_earned_experience` を追加し、
+  公開・履歴登録のRPCに `p_as_ruler` を追加した。確認: 5つの関数の本体がローカルの Postgres で動作確認したものと一致、anon は実行不可・
+  authenticated は可、`acts` 30件・`act_participants` 15件のまま、RLの記録は0件。実データでの呼び出しは確認していない。
+  ロールバックはmigration先頭のコメント。
 - DB: migration `20261114_act_participant_roles.sql` は**適用済み**(共有DB `koprmbkoftuuffslhsvt`。適用日と適用者は記録がなく不明。
   2026-11-21 に実DBを読んで、適用済みだと確認した)。`set_act_participant_cast_orders_for_current_user(text, jsonb)` を `create or replace` で広げ、
   項目の任意の `participationRole` を `act_participants.participation_role` に保存する(80文字まで、送らなければ保存済みの枠は変えない)。
