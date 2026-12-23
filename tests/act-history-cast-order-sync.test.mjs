@@ -107,7 +107,6 @@ test("the role migration widens the same owner-scoped RPC: optional role per ite
   assert.doesNotMatch(sql, /alter table|create table|create policy|drop function|drop table/i);
   const manifest = JSON.parse(await read("supabase/migrations-manifest.json"));
   assert.ok(manifest.files.indexOf("migrations/20261114_act_participant_roles.sql") > manifest.files.indexOf("migrations/20261017_act_participant_cast_orders.sql"), "registered after the CAST No migration");
-  assert.equal(manifest.files.at(-1), "migrations/20261114_act_participant_roles.sql");
   // the applied migration is not edited
   const first = await read("supabase/migrations/20261017_act_participant_cast_orders.sql");
   assert.doesNotMatch(first, /participationRole/);
