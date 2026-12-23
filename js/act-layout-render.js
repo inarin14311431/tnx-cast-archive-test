@@ -11,9 +11,10 @@ import {
   cssColor,
   keyframesFor,
   normalizeImageUrl,
+  normalizePortraitUrl,
   partIsEmpty,
   resolveVars
-} from "./act-layout-core.js?v=251487ec";
+} from "./act-layout-core.js?v=e7ca16d9";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);
@@ -56,7 +57,7 @@ function castFace(doc, cast, props) {
   const face = element(doc, "div", `act-cast__face act-cast__face--${props.imageShape}`);
   face.style.color = cssColor(props.accentColor);
   face.style.boxShadow = `inset 0 0 0 2px ${cssColor(props.accentColor)}`;
-  const imageUrl = normalizeImageUrl(cast?.imageUrl);
+  const imageUrl = normalizePortraitUrl(cast?.imageUrl);
   if (imageUrl) {
     const img = element(doc, "img", "act-cast__image");
     img.src = imageUrl;
@@ -68,7 +69,7 @@ function castFace(doc, cast, props) {
   return face;
 }
 
-function castInfo(doc, cast, props) {
+function castInfo(doc, cast, props, mode) {
   const info = element(doc, "div", "act-cast__info");
   info.append(element(doc, "p", "act-cast__slot", props.slot === PC_SLOT ? `PC${cast?.number ?? ""}` : `CAST${props.slot}`));
   if (cast) {
@@ -84,15 +85,17 @@ function castInfo(doc, cast, props) {
     }
   } else {
     info.append(element(doc, "h4", "act-cast__name", "未登録"));
-    info.append(element(
-      doc, "p", "act-cast__style",
-      props.hideIfEmpty ? "表示時は非表示" : "空のまま表示"
-    ));
+    if (mode === "edit") {
+      info.append(element(
+        doc, "p", "act-cast__style",
+        props.hideIfEmpty ? "表示時は非表示" : "空のまま表示"
+      ));
+    }
   }
   return info;
 }
 
-function fillPart(doc, node, part, context) {
+function fillPart(doc, node, part, context, mode) {
   const props = part.props;
   if (part.type === "title" || part.type === "text") {
     node.style.color = cssColor(props.color);
@@ -107,7 +110,7 @@ function fillPart(doc, node, part, context) {
     node.classList.add(`act-cast--${props.pattern}`);
     if (props.frameStyle === "none") node.style.borderColor = cssColor(props.accentColor);
     const cast = castForSlot(props.slot, context);
-    const info = castInfo(doc, cast, props);
+    const info = castInfo(doc, cast, props, mode);
     if (props.pattern === "name-only") node.append(info);
     else if (props.pattern === "banner") node.append(info, castFace(doc, cast, props));
     else node.append(castFace(doc, cast, props), info);
@@ -189,7 +192,7 @@ export function createPartElement(part, context, { mode = "edit", selected = fal
   if (!part.visible) node.style.display = "none";
   if (empty && part.props.hideIfEmpty) node.classList.add("act-part--empty-ghost");
   applyFrameAndShadow(node, part.props);
-  fillPart(doc, node, part, context);
+  fillPart(doc, node, part, context, mode);
   if (part.props.frameStyle === "corner") appendCorners(doc, node, cssColor(part.props.frameColor));
   if (mode === "edit" && selected) {
     node.classList.add("act-part--selected");

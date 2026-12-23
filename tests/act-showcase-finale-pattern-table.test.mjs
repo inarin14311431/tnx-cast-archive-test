@@ -9,7 +9,7 @@ const read = async file => readFile(new URL(`../${file}`, import.meta.url), "utf
 
 test("the finale is drawn through FINALE_PATTERNS and playWithFallback; pattern a is the old renderOpening + applyBackground + renderPoster", async () => {
   const page = await read("js/act-showcase-page.js");
-  assert.match(page, /const FINALE_PATTERNS = \{\s*\[DEFAULT_SCENE_PATTERN\]: renderFinaleA,\s*b: renderFinaleB\s*\};/);
+  assert.match(page, /const FINALE_PATTERNS = \{\s*\[DEFAULT_SCENE_PATTERN\]: renderFinaleA,\s*b: renderFinaleB,\s*custom: renderFinaleCustom\s*\};/);
   assert.match(page, /await playWithFallback\(\s*FINALE_PATTERNS,\s*model\.scenes\.finale,\s*draw => draw\(model\)/);
   assert.match(page, /function renderFinaleA\(model\) \{\s*renderOpening\(model\);\s*applyBackground\(model\.background\);\s*return \{ opening, board: renderPoster\(model\) \};\s*\}/);
   // nothing else draws the finale directly

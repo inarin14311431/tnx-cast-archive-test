@@ -26,7 +26,7 @@ document.documentElement.dataset.showcaseGeneratorState = "loading";
 
 // The frame around the form (step navigation, checklist, export dialog) starts loading at once, beside the core modules, so its
 // controls answer early. It only reads and shows what the core modules write; a failure here leaves the form usable.
-void import("./showcase-generator-shell.js?v=65df8392").catch(error => reportOptionalModuleError("generator-shell", error));
+void import("./showcase-generator-shell.js?v=43c8fb6b").catch(error => reportOptionalModuleError("generator-shell", error));
 
 async function initializeShowcaseGenerator() {
   try {
@@ -40,7 +40,7 @@ async function initializeShowcaseGenerator() {
     // Before the guest bridge and the publisher: a publish click generates the HTML first, then reaches them.
     await import("./showcase-publish-flow.js?v=f06815e0");
     await import("./showcase-guest-publish-bridge.js?v=809b92f6");
-    await import("./showcase-dynamic-publish-v3.js?v=f883aee1");
+    await import("./showcase-dynamic-publish-v3.js?v=b2dfc9c1");
     await import("./showcase-publish-result.js?v=c6d62277");
     await import("./showcase-publish-url-canonicalizer.js?v=d365d9fd");
     document.documentElement.dataset.showcaseGeneratorState = "ready";
@@ -65,10 +65,10 @@ async function initializeShowcaseGenerator() {
 
   try {
     await import("./showcase-output-normalizer.js?v=cea76d1b");
-    await import("./showcase-scene-selector.js?v=c50b5ce7");
-    await import("./showcase-edit-restore.js?v=cdaae04c");
+    await import("./showcase-scene-selector.js?v=526d3921");
+    await import("./showcase-edit-restore.js?v=41c510f3");
     // After the restore: the copy fills the rows with its helpers (the same module instance).
-    await import("./showcase-copy-from-public.js?v=dc574bd5");
+    await import("./showcase-copy-from-public.js?v=c334bfea");
     await import("./showcase-delete.js?v=3f62ca3a");
     await import("./showcase-owned-list.js?v=71944577");
   } catch (error) {

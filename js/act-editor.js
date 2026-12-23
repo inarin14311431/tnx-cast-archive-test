@@ -45,10 +45,10 @@ import {
   serializeState,
   validateState,
   withSectionMode
-} from "./act-layout-core.js?v=251487ec";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=c1d90473";
-import { SCENE_FRAMES } from "./act-showcase-scenes.js?v=ac403d62";
-import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=c50b5ce7";
+} from "./act-layout-core.js?v=e7ca16d9";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=f4567ba6";
+import { SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
+import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=526d3921";
 import { supabase } from "./supabase-client.js";
 import { uploadManualImage, validateManualImage } from "./showcase-manual-image.js?v=775d7987";
 

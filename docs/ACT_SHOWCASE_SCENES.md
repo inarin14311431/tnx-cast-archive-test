@@ -392,7 +392,8 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
 ## 8. カスタムパターンの形式("custom")
 
 自由配置の演出。パターン名は `custom`(全枠共通。title の作り込み `c` とは別)。形式と検証は `js/act-layout-core.js`(純粋関数、DOMなし)。
-**まだ再生しない**(`PLAYABLE_PATTERNS` に入れていないので、`scenes` で `custom` を指定しても `a` で再生する。指定そのものは保存・編集で残る)。
+豪華版で再生する(`js/act-showcase-custom.js`。構成が `custom` を指定した時だけ読み込む)。生成画面には選択肢がなく、
+`customScenes` を書き込む画面もまだ無い(公開し直すと `customScenes` は残らない)。
 
 - 保存先: `showcase_data.customScenes[frame]`(`frame` は `SCENE_FRAMES` の6つ)。値はレイアウト
   `{ version: 1, canvas: { width: 1280, height: 720, background: { kind: "color", value } }, parts: [...] }`。
@@ -411,3 +412,11 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
 | 全枠 | `{{act.title}}` `{{act.ruler}}` `{{act.writer}}` `{{castN.name\|title\|player\|style}}`(N = 1〜6、出演順) |
 | `trailer` | `{{act.trailerTitle}}` `{{act.trailer}}` |
 | `handout-assign` | `{{pc.number}}` `{{pc.name}}` `{{pc.title}}` `{{pc.player}}` `{{pc.style}}` `{{pc.handout}}`(PC1人分のひな形を全PCに使う) |
+
+### 8.1 再生
+
+- 1280×720 の1枚を、置き場所に合わせて縮小する。パーツの CSS は `act-showcase-patterns.css` の `act-showcase-pattern-custom.css` の区画(エディタと共用)。
+  テーマの色は `.act-custom` で `--act-*` に対応させる。長い本文は、そのパーツの中でスクロールする。
+- 導入の5枠: ボタンと進捗は A と同じ。`loading` は自動で次へ進む。`handout-assign` は PC ごとに1画面。
+- `finale`: ヒーローだけを置き換える。下のキャストボードは A のまま(root の印も `a`)。
+- 使えないレイアウト、モジュールの読み込み失敗は、その枠を `a` にする。

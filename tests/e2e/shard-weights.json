@@ -20,6 +20,7 @@
     "tests/e2e/act-showcase-scene-finale-b.spec.js": 74,
     "tests/e2e/act-showcase-scene-loading-b.spec.js": 49,
     "tests/e2e/act-showcase-scene-markers.spec.js": 26,
+    "tests/e2e/act-showcase-scene-custom.spec.js": 60,
     "tests/e2e/act-showcase-scene-ready-b.spec.js": 353,
     "tests/e2e/act-showcase-scene-title-b.spec.js": 79,
     "tests/e2e/act-showcase-scene-title-c.spec.js": 96,

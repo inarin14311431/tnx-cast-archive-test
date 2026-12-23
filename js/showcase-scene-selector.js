@@ -1,10 +1,11 @@
 import {
+  CUSTOM_PATTERN,
   DEFAULT_SCENE_PATTERN,
   SCENE_FRAMES,
   SCENE_PATTERNS,
   formatSceneSelectionField,
   parseSceneSelectionField
-} from "./act-showcase-scenes.js?v=ac403d62";
+} from "./act-showcase-scenes.js?v=a4f64116";
 import { summarizeScenes } from "./showcase-generator-summary.js?v=aa6bc728";
 
 // The scene composition choice of the generator (docs/ACT_SHOWCASE_SCENES.md section 6 #6): one row of buttons ("A 標準" / "B:<name>")
@@ -26,7 +27,7 @@ export const SCENE_FRAME_LABELS = Object.freeze({
 // The frames that have a real choice: those that can play at least two patterns, in frame order.
 export function selectableFrames(patterns = SCENE_PATTERNS) {
   return SCENE_FRAMES
-    .map(frame => ({ frame, patterns: [...(patterns?.[frame] || [])] }))
+    .map(frame => ({ frame, patterns: (patterns?.[frame] || []).filter(pattern => pattern !== CUSTOM_PATTERN) }))
     .filter(item => item.patterns.length > 1);
 }
 

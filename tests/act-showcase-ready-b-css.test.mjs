@@ -83,7 +83,7 @@ test("the screen is built by its own module with its own class names, and the lo
   assert.ok(showReadyB.indexOf("createReadyScreenB(") < showReadyB.indexOf("setProgress("));
   assert.match(showReadyB, /markScene\(screen, scene, "b"\)/);
   assert.match(showReadyB, /waitForAdvance\(state, "OPEN FULL SHOWCASE"\)/);
-  assert.match(neotokyo, /patterns: Object\.freeze\(\{ a: showSummary, b: showReadyB \}\)/);
+  assert.match(neotokyo, /patterns: Object\.freeze\(\{ a: showSummary, b: showReadyB, custom: showReadyCustom \}\)/);
   // the builder gets createCastImage handed in: importing act-showcase-neotokyo.js from it would be a cycle
   assert.doesNotMatch(builder, /act-showcase-neotokyo/);
 });
