@@ -164,12 +164,73 @@ export const ANIMATION_KINDS = Object.freeze([
 ]);
 export const ANIMATION_EASINGS = Object.freeze(["ease-out", "ease-in-out", "linear"]);
 
+// Canvas background kinds. "color" is the original form ({ kind, value });
+// "gradient" adds from/to/angle and "image" adds imageUrl/blur/overlay
+// (value stays as the colour under the image). An image background is an
+// arbitrary typed URL like an image part, so allowImage: false rejects it.
+export const BACKGROUND_KINDS = Object.freeze([
+  ["color", "単色"],
+  ["gradient", "グラデーション"],
+  ["image", "画像"]
+]);
+// Mask/clip applied to every part (props.clip).
+export const CLIP_STYLES = Object.freeze([
+  ["none", "なし"],
+  ["diagonal", "斜めカット"],
+  ["circle", "丸／楕円"],
+  ["hexagon", "六角形"],
+  ["corner-cut", "角カット"],
+  ["fade-bottom", "下へフェード"],
+  ["fade-right", "右へフェード"]
+]);
+// Geometry of a shape part (props.shape), drawn with clip-path.
+export const SHAPE_KINDS = Object.freeze([
+  ["triangle", "三角形"],
+  ["parallelogram", "平行四辺形"],
+  ["arrow", "矢印"],
+  ["star", "星"],
+  ["hexagon", "六角形"]
+]);
+// Safe mix-blend-mode values (props.blendMode).
+export const BLEND_MODES = Object.freeze([
+  ["normal", "通常"],
+  ["screen", "スクリーン"],
+  ["multiply", "乗算"],
+  ["overlay", "オーバーレイ"],
+  ["lighten", "比較（明）"],
+  ["darken", "比較（暗）"],
+  ["soft-light", "ソフトライト"],
+  ["hard-light", "ハードライト"],
+  ["difference", "差の絶対値"]
+]);
+// Looping motion of an effect part (props.loop), separate from the entrance
+// animation; stopped under prefers-reduced-motion in the CSS.
+export const LOOP_KINDS = Object.freeze([
+  ["none", "なし"],
+  ["scan-flow", "走査帯が流れる"],
+  ["sparkle-drift", "粒子が漂う"],
+  ["neon-flicker", "ネオン明滅"],
+  ["pulse", "脈動"]
+]);
+export const WRITING_MODES = Object.freeze([
+  ["horizontal", "横組み"],
+  ["vertical", "縦組み"]
+]);
+// Part types that carry the text-effect props.
+export const TEXT_PART_TYPES = Object.freeze(["title", "text", "badge", "quote"]);
+
 const frameStyleValues = FRAME_STYLES.map(([value]) => value);
 const castPatternValues = CAST_PATTERNS.map(([value]) => value);
 const imageShapeValues = IMAGE_SHAPES.map(([value]) => value);
 const effectKindValues = EFFECT_KINDS.map(([value]) => value);
+const clipValues = CLIP_STYLES.map(([value]) => value);
+const shapeKindValues = SHAPE_KINDS.map(([value]) => value);
+const blendModeValues = BLEND_MODES.map(([value]) => value);
+const loopKindValues = LOOP_KINDS.map(([value]) => value);
+const writingModeValues = WRITING_MODES.map(([value]) => value);
 
-// Props every part carries: hide-when-empty, frame style, neon shadow, glow.
+// Props every part carries: hide-when-empty, frame style, neon shadow, glow,
+// mask/clip, rotation/skew and blend/filter.
 function commonProps() {
   return {
     hideIfEmpty: true,
@@ -177,7 +238,28 @@ function commonProps() {
     frameColor: themeColor("cyan"),
     shadowBlur: 0,
     shadowColor: themeColor("cyan"),
-    glow: 0
+    glow: 0,
+    clip: "none",
+    rotation: 0,
+    skewX: 0,
+    skewY: 0,
+    blendMode: "normal",
+    filterBlur: 0,
+    brightness: 1,
+    saturate: 1
+  };
+}
+
+// Text-effect props of title/text/badge/quote (tilt is rotation above).
+function textEffectProps() {
+  return {
+    textStrokeWidth: 0,
+    textStrokeColor: themeColor("bg"),
+    gradientText: false,
+    gradientColor: themeColor("pink"),
+    writingMode: "horizontal",
+    letterSpacing: 0,
+    italic: false
   };
 }
 
@@ -188,7 +270,8 @@ export const PART_TYPES = Object.freeze({
     min: [120, 40],
     size: [640, 90],
     defaults: () => ({
-      text: "新しいタイトル", color: themeColor("cyan"), fontSize: 48, fontWeight: 800, align: "left"
+      text: "新しいタイトル", color: themeColor("cyan"), fontSize: 48, fontWeight: 800, align: "left",
+      ...textEffectProps()
     })
   },
   text: {
@@ -196,7 +279,8 @@ export const PART_TYPES = Object.freeze({
     min: [120, 40],
     size: [560, 150],
     defaults: () => ({
-      text: "あらすじをここに書く。", color: themeColor("text"), fontSize: 24, lineHeight: 1.6, align: "left"
+      text: "あらすじをここに書く。", color: themeColor("text"), fontSize: 24, lineHeight: 1.6, align: "left",
+      ...textEffectProps()
     })
   },
   cast: {
@@ -225,7 +309,8 @@ export const PART_TYPES = Object.freeze({
     min: [90, 36],
     size: [220, 56],
     defaults: () => ({
-      text: "ACT 03", color: themeColor("bg"), backgroundColor: themeColor("gold"), fontSize: 24
+      text: "ACT 03", color: themeColor("bg"), backgroundColor: themeColor("gold"), fontSize: 24,
+      ...textEffectProps()
     })
   },
   quote: {
@@ -233,14 +318,24 @@ export const PART_TYPES = Object.freeze({
     min: [180, 70],
     size: [620, 150],
     defaults: () => ({
-      text: "「台詞をここに」", speaker: "話者", color: themeColor("text"), fontSize: 36
+      text: "「台詞をここに」", speaker: "話者", color: themeColor("text"), fontSize: 36,
+      ...textEffectProps()
     })
+  },
+  shape: {
+    label: "図形",
+    min: [40, 40],
+    size: [240, 240],
+    defaults: () => ({ shape: "triangle", color: themeColor("cyan"), opacity: 0.9 })
   },
   effect: {
     label: "演出枠",
     min: [100, 60],
     size: [560, 320],
-    defaults: () => ({ kind: "neon-frame", color: themeColor("pink"), opacity: 0.85 })
+    defaults: () => ({
+      kind: "neon-frame", color: themeColor("pink"), opacity: 0.85,
+      loop: "none", loopDurationMs: 4000
+    })
   }
 });
 
@@ -442,6 +537,14 @@ function normalizeProps(type, rawProps) {
   props.shadowBlur = clampNumber(raw.shadowBlur ?? defaults.shadowBlur, 0, 60);
   props.shadowColor = normalizeColor(raw.shadowColor, defaults.shadowColor);
   props.glow = clampNumber(raw.glow ?? defaults.glow, 0, 40);
+  props.clip = enumValue(raw.clip, clipValues, defaults.clip);
+  props.rotation = clampNumber(raw.rotation ?? defaults.rotation, -180, 180);
+  props.skewX = clampNumber(raw.skewX ?? defaults.skewX, -45, 45);
+  props.skewY = clampNumber(raw.skewY ?? defaults.skewY, -45, 45);
+  props.blendMode = enumValue(raw.blendMode, blendModeValues, defaults.blendMode);
+  props.filterBlur = clampNumber(raw.filterBlur ?? defaults.filterBlur, 0, 40);
+  props.brightness = clampNumber(raw.brightness ?? defaults.brightness, 0, 3);
+  props.saturate = clampNumber(raw.saturate ?? defaults.saturate, 0, 3);
 
   if ("text" in defaults) props.text = textValue(raw.text ?? defaults.text);
   if ("color" in defaults) props.color = normalizeColor(raw.color, defaults.color);
@@ -485,8 +588,24 @@ function normalizeProps(type, rawProps) {
   if (type === "decoration") {
     props.shape = enumValue(raw.shape, DECORATION_SHAPES, defaults.shape);
   }
+  if (type === "shape") {
+    props.shape = enumValue(raw.shape, shapeKindValues, defaults.shape);
+  }
   if (type === "quote") props.speaker = textValue(raw.speaker ?? defaults.speaker, 500);
-  if (type === "effect") props.kind = enumValue(raw.kind, effectKindValues, defaults.kind);
+  if (type === "effect") {
+    props.kind = enumValue(raw.kind, effectKindValues, defaults.kind);
+    props.loop = enumValue(raw.loop, loopKindValues, defaults.loop);
+    props.loopDurationMs = clampNumber(raw.loopDurationMs ?? defaults.loopDurationMs, 500, 20000);
+  }
+  if (TEXT_PART_TYPES.includes(type)) {
+    props.textStrokeWidth = clampNumber(raw.textStrokeWidth ?? defaults.textStrokeWidth, 0, 12);
+    props.textStrokeColor = normalizeColor(raw.textStrokeColor, defaults.textStrokeColor);
+    props.gradientText = raw.gradientText === true;
+    props.gradientColor = normalizeColor(raw.gradientColor, defaults.gradientColor);
+    props.writingMode = enumValue(raw.writingMode, writingModeValues, defaults.writingMode);
+    props.letterSpacing = clampNumber(raw.letterSpacing ?? defaults.letterSpacing, -2, 60);
+    props.italic = raw.italic === true;
+  }
 
   return props;
 }
@@ -518,8 +637,41 @@ export function normalizePart(raw, index) {
   };
 }
 
-// allowImage: false rejects image parts (the custom pattern draws cast
-// portraits only; image URL parts exist in the editor prototype alone).
+// The canvas background. The original { kind: "color", value } is kept as is;
+// gradient/image carry their own fields (see BACKGROUND_KINDS). An unknown
+// kind falls back to the theme background colour, as before. With
+// allowImage: false an image background is rejected, like an image part:
+// both are arbitrary typed URLs, and a published custom scene draws cast
+// portraits only.
+export function normalizeBackground(raw, { allowImage = true } = {}) {
+  const background = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  if (background.kind === "gradient") {
+    return {
+      kind: "gradient",
+      from: normalizeColor(background.from ?? background.value, themeColor("bg")),
+      to: normalizeColor(background.to, themeColor("surface")),
+      angle: clampNumber(background.angle ?? 135, 0, 360)
+    };
+  }
+  if (background.kind === "image") {
+    if (!allowImage) throw new Error("背景画像は使えません");
+    return {
+      kind: "image",
+      imageUrl: normalizeImageUrl(background.imageUrl ?? ""),
+      blur: clampNumber(background.blur ?? 0, 0, 40),
+      overlay: clampNumber(background.overlay ?? 0, 0, 1),
+      value: normalizeColor(background.value, themeColor("bg"))
+    };
+  }
+  return {
+    kind: "color",
+    value: normalizeColor(background.kind === "color" ? background.value : undefined, themeColor("bg"))
+  };
+}
+
+// allowImage: false rejects image parts and image backgrounds (the custom
+// pattern draws cast portraits only; typed image URLs exist in the editor
+// prototype alone).
 export function normalizeLayout(rawLayout, frame, { allowImage = true } = {}) {
   if (rawLayout === undefined || rawLayout === null) return createLayout([]);
   if (typeof rawLayout !== "object" || Array.isArray(rawLayout)) {
@@ -544,16 +696,18 @@ export function normalizeLayout(rawLayout, frame, { allowImage = true } = {}) {
     if (seen.has(part.id)) part.id = newPartId();
     seen.add(part.id);
   }
-  const background = rawLayout.canvas?.background;
+  let background;
+  try {
+    background = normalizeBackground(rawLayout.canvas?.background, { allowImage });
+  } catch {
+    throw new Error(`${frame}: 背景画像は使えません`);
+  }
   return {
     version: LAYOUT_VERSION,
     canvas: {
       width: CANVAS_WIDTH,
       height: CANVAS_HEIGHT,
-      background: {
-        kind: "color",
-        value: normalizeColor(background?.kind === "color" ? background.value : undefined, themeColor("bg"))
-      }
+      background
     },
     parts
   };
@@ -694,43 +848,103 @@ export function movePartZ(layout, partId, dir) {
   return true;
 }
 
+// ---- Drawing values shared by the renderer --------------------------------
+
+// The base transform of a part (rotation/skew), "" when it is not transformed.
+export function partTransform(props) {
+  const parts = [];
+  if (props?.rotation) parts.push(`rotate(${props.rotation}deg)`);
+  if (props?.skewX) parts.push(`skewX(${props.skewX}deg)`);
+  if (props?.skewY) parts.push(`skewY(${props.skewY}deg)`);
+  return parts.join(" ");
+}
+
+// The base filter of a part (blur/brightness/saturate), "" at the defaults.
+export function partFilter(props) {
+  const parts = [];
+  if (props?.filterBlur) parts.push(`blur(${props.filterBlur}px)`);
+  if (props?.brightness !== undefined && props.brightness !== 1) {
+    parts.push(`brightness(${props.brightness})`);
+  }
+  if (props?.saturate !== undefined && props.saturate !== 1) {
+    parts.push(`saturate(${props.saturate})`);
+  }
+  return parts.join(" ");
+}
+
+// The CSS for a clip value: a clip-path, or a mask for the fades. The mask
+// gradient uses currentColor (only its alpha matters) so no colour is fixed.
+export function clipCssFor(clip) {
+  switch (clip) {
+    case "diagonal":
+      return { clipPath: "polygon(0 0, 100% 0, 100% 82%, 0 100%)" };
+    case "circle":
+      return { clipPath: "ellipse(50% 50% at 50% 50%)" };
+    case "hexagon":
+      return { clipPath: "polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)" };
+    case "corner-cut":
+      return {
+        clipPath: "polygon(24px 0, calc(100% - 24px) 0, 100% 24px, 100% calc(100% - 24px), "
+          + "calc(100% - 24px) 100%, 24px 100%, 0 calc(100% - 24px), 0 24px)"
+      };
+    case "fade-bottom":
+      return { maskImage: "linear-gradient(to bottom, currentColor 55%, transparent 100%)" };
+    case "fade-right":
+      return { maskImage: "linear-gradient(to right, currentColor 55%, transparent 100%)" };
+    default:
+      return {};
+  }
+}
+
 // ---- Animation ------------------------------------------------------------
 
-export function keyframesFor(kind) {
+// Entrance keyframes. `props` (the part's own) carries the base transform and
+// filter into the keyframes, so a rotated/skewed/filtered part keeps them
+// during the entrance and after it (the animation only fills backwards).
+// Without props the original keyframes come back unchanged.
+export function keyframesFor(kind, props) {
+  const base = partTransform(props);
+  const filter = partFilter(props);
+  const withBase = entrance => (base ? `${entrance} ${base}` : entrance);
+  const settled = entrance => (base || entrance);
   switch (kind) {
     case "fade":
       return [{ opacity: 0 }, { opacity: 1 }];
     case "slide-left":
       return [
-        { opacity: 0, transform: "translateX(-70px)" },
-        { opacity: 1, transform: "translateX(0)" }
+        { opacity: 0, transform: withBase("translateX(-70px)") },
+        { opacity: 1, transform: settled("translateX(0)") }
       ];
     case "slide-right":
       return [
-        { opacity: 0, transform: "translateX(70px)" },
-        { opacity: 1, transform: "translateX(0)" }
+        { opacity: 0, transform: withBase("translateX(70px)") },
+        { opacity: 1, transform: settled("translateX(0)") }
       ];
     case "slide-up":
       return [
-        { opacity: 0, transform: "translateY(50px)" },
-        { opacity: 1, transform: "translateY(0)" }
+        { opacity: 0, transform: withBase("translateY(50px)") },
+        { opacity: 1, transform: settled("translateY(0)") }
       ];
     case "slide-down":
       return [
-        { opacity: 0, transform: "translateY(-50px)" },
-        { opacity: 1, transform: "translateY(0)" }
+        { opacity: 0, transform: withBase("translateY(-50px)") },
+        { opacity: 1, transform: settled("translateY(0)") }
       ];
     case "zoom":
       return [
-        { opacity: 0, transform: "scale(.75)" },
-        { opacity: 1, transform: "scale(1)" }
+        { opacity: 0, transform: withBase("scale(.75)") },
+        { opacity: 1, transform: settled("scale(1)") }
       ];
     case "glitch":
       return [
-        { opacity: 0, transform: "translateX(-8px)", filter: "hue-rotate(90deg)" },
-        { opacity: 1, transform: "translateX(6px)" },
-        { opacity: 0.4, transform: "translateX(-4px)" },
-        { opacity: 1, transform: "translateX(0)", filter: "none" }
+        {
+          opacity: 0,
+          transform: withBase("translateX(-8px)"),
+          filter: filter ? `${filter} hue-rotate(90deg)` : "hue-rotate(90deg)"
+        },
+        { opacity: 1, transform: withBase("translateX(6px)") },
+        { opacity: 0.4, transform: withBase("translateX(-4px)") },
+        { opacity: 1, transform: settled("translateX(0)"), filter: filter || "none" }
       ];
     default:
       return [{ opacity: 1 }, { opacity: 1 }];

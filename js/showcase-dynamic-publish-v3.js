@@ -2,7 +2,7 @@ import { supabase } from "./supabase-client.js";
 import { withRequestTimeout } from "./async-timeout.js?v=526a0b5a";
 import { resolveCastNumber } from "./showcase-cast-number.js?v=944a948e";
 import { syncActCastOrders } from "./showcase-cast-order-sync.js?v=e989578b";
-import { parseCustomScenesField } from "./showcase-custom-scenes.js?v=7a6f3256";
+import { parseCustomScenesField } from "./showcase-custom-scenes.js?v=d4747883";
 import { parseSceneSelectionField } from "./act-showcase-scenes.js?v=a4f64116";
 
 const preview = document.querySelector("#showcase-preview");

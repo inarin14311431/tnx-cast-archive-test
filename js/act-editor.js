@@ -11,15 +11,19 @@
 import {
   ANIMATION_EASINGS,
   ANIMATION_KINDS,
+  BACKGROUND_KINDS,
+  BLEND_MODES,
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   CAST_PATTERNS,
   CAST_PATTERN_SIZES,
+  CLIP_STYLES,
   FRAME_VARIABLES,
   EFFECT_KINDS,
   FRAME_STYLES,
   HISTORY_LIMIT,
   IMAGE_SHAPES,
+  LOOP_KINDS,
   MAX_CAST_PARTS,
   MAX_CAST_SLOTS,
   MAX_PARTS,
@@ -27,7 +31,10 @@ import {
   PC_SLOT,
   PART_TYPES,
   PART_TYPE_NAMES,
+  SHAPE_KINDS,
+  TEXT_PART_TYPES,
   VARIABLES,
+  WRITING_MODES,
   canAddPart,
   clampNumber,
   createDefaultState,
@@ -50,10 +57,10 @@ import {
   serializeState,
   validateState,
   withSectionMode
-} from "./act-layout-core.js?v=d4565cb5";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=d38bb1fd";
+} from "./act-layout-core.js?v=e0728d5e";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=2376d4e8";
 import { SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
-import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=eac9fb4f";
+import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=263359cd";
 import { supabase } from "./supabase-client.js";
 import { uploadManualImage, validateManualImage } from "./showcase-manual-image.js?v=775d7987";
 
@@ -252,6 +259,8 @@ function layerLabel(part) {
     detail = part.props.slot === PC_SLOT
       ? "今のPC"
       : `CAST${part.props.slot}${cast ? ` ${cast.name}` : " 未登録"}`;
+  } else if (part.type === "shape" || part.type === "effect" || part.type === "decoration") {
+    detail = part.props.shape || part.props.kind || part.id;
   } else {
     detail = resolveVars(part.props.text || "", context()).text
       || part.props.imageUrl || part.id;
@@ -428,6 +437,73 @@ function checkInput(value, onChange) {
   return input;
 }
 
+// Canvas background: colour / gradient / image. Switching kind keeps the
+// values already entered. An image background is a typed URL like an image
+// part, so the embedded (publishing) editor does not offer it.
+function renderBackgroundFields(box) {
+  const background = layout().canvas.background;
+  box.append(element("h3", "", "キャンバス背景"));
+  const kinds = EMBED
+    ? BACKGROUND_KINDS.filter(([kind]) => kind !== "image")
+    : BACKGROUND_KINDS;
+  box.append(field("背景の種類", selectInput(background.kind, kinds, kind => {
+    const current = layout().canvas.background;
+    if (kind === "gradient") {
+      layout().canvas.background = {
+        kind,
+        from: current.from ?? current.value ?? "theme:bg",
+        to: current.to ?? "theme:surface",
+        angle: current.angle ?? 135
+      };
+    } else if (kind === "image") {
+      layout().canvas.background = {
+        kind,
+        imageUrl: current.imageUrl ?? "",
+        blur: current.blur ?? 0,
+        overlay: current.overlay ?? 0.45,
+        value: current.value ?? current.from ?? "theme:bg"
+      };
+    } else {
+      layout().canvas.background = {
+        kind: "color",
+        value: current.value ?? current.from ?? "theme:bg"
+      };
+    }
+  })));
+  if (background.kind === "gradient") {
+    box.append(field("開始色", colorInput(background.from, v => {
+      layout().canvas.background.from = v;
+    })));
+    box.append(field("終了色", colorInput(background.to, v => {
+      layout().canvas.background.to = v;
+    })));
+    box.append(field("角度", numberInput(background.angle, 0, 360, v => {
+      layout().canvas.background.angle = v;
+    }, 5)));
+  } else if (background.kind === "image") {
+    box.append(field("背景画像URL", textInput(background.imageUrl, v => {
+      layout().canvas.background.imageUrl = v.trim();
+    })));
+    box.append(field("ぼかし", numberInput(background.blur, 0, 40, v => {
+      layout().canvas.background.blur = v;
+    })));
+    box.append(field("暗転（不透明度）", numberInput(background.overlay, 0, 1, v => {
+      layout().canvas.background.overlay = v;
+    }, 0.05)));
+    box.append(field("下地の色", colorInput(background.value, v => {
+      layout().canvas.background.value = v;
+    })));
+    box.append(element(
+      "p", "act-editor__note",
+      "背景画像は単体エディタ用です。公開するカスタム場面では使えません（画像パーツと同じ扱い）。"
+    ));
+  } else {
+    box.append(field("背景色", colorInput(background.value, v => {
+      layout().canvas.background = { kind: "color", value: v };
+    })));
+  }
+}
+
 function renderProps() {
   const box = $("act-props");
   box.replaceChildren();
@@ -439,9 +515,7 @@ function renderProps() {
   if (!part) {
     // Canvas background is editable even with nothing selected.
     box.append(element("p", "act-editor__note", "パーツを選んでください。"));
-    box.append(field("キャンバス背景色", colorInput(layout().canvas.background.value, value => {
-      layout().canvas.background = { kind: "color", value };
-    })));
+    renderBackgroundFields(box);
     return;
   }
   const props = part.props;
@@ -460,9 +534,7 @@ function renderProps() {
     field("高さ", numberInput(Math.round(part.h), PART_TYPES[part.type].min[1], CANVAS_HEIGHT, v => { part.h = v; }))
   );
   box.append(xy, wh);
-  box.append(field("キャンバス背景色", colorInput(layout().canvas.background.value, value => {
-    layout().canvas.background = { kind: "color", value };
-  })));
+  renderBackgroundFields(box);
 
   if ("text" in props) {
     box.append(field("文字", variableArea(props.text, v => { props.text = v; })));
@@ -519,8 +591,15 @@ function renderProps() {
       props.shape, [["bar", "バー"], ["line", "線"], ["frame", "枠"]], v => { props.shape = v; }
     )));
   }
+  if (part.type === "shape") {
+    box.append(field("図形", selectInput(props.shape, SHAPE_KINDS, v => { props.shape = v; })));
+  }
   if (part.type === "effect") {
     box.append(field("演出", selectInput(props.kind, EFFECT_KINDS, v => { props.kind = v; })));
+    box.append(field("ループ演出", selectInput(props.loop, LOOP_KINDS, v => { props.loop = v; })));
+    box.append(field("ループ周期ms", numberInput(
+      props.loopDurationMs, 500, 20000, v => { props.loopDurationMs = v; }, 250
+    )));
   }
   if (part.type === "quote") {
     box.append(field("話者（変数可）", variableArea(props.speaker, v => { props.speaker = v; })));
@@ -554,6 +633,31 @@ function renderProps() {
     box.append(field("太さ", numberInput(props.thickness, 1, 40, v => { props.thickness = v; })));
   }
 
+  if (TEXT_PART_TYPES.includes(part.type)) {
+    box.append(element("h3", "", "文字効果"));
+    box.append(field("縁取りの太さ", numberInput(
+      props.textStrokeWidth, 0, 12, v => { props.textStrokeWidth = v; }, 0.5
+    )));
+    box.append(field("縁取りの色", colorInput(props.textStrokeColor, v => {
+      props.textStrokeColor = v;
+    })));
+    const gradientRow = element("div", "act-editor__row");
+    gradientRow.append(
+      field("グラデーション文字", checkInput(props.gradientText, v => { props.gradientText = v; })),
+      field("斜体", checkInput(props.italic, v => { props.italic = v; }))
+    );
+    box.append(gradientRow);
+    box.append(field("グラデーション終了色", colorInput(props.gradientColor, v => {
+      props.gradientColor = v;
+    })));
+    box.append(field("書字方向", selectInput(props.writingMode, WRITING_MODES, v => {
+      props.writingMode = v;
+    })));
+    box.append(field("字間px", numberInput(
+      props.letterSpacing, -2, 60, v => { props.letterSpacing = v; }, 0.5
+    )));
+  }
+
   box.append(element("h3", "", "枠・影・発光"));
   box.append(field("枠スタイル", selectInput(props.frameStyle, FRAME_STYLES, v => { props.frameStyle = v; })));
   box.append(field("枠の色", colorInput(props.frameColor, v => { props.frameColor = v; })));
@@ -565,6 +669,32 @@ function renderProps() {
   if (["title", "text", "badge", "quote", "cast"].includes(part.type)) {
     box.append(field("変数が空なら非表示", checkInput(props.hideIfEmpty, v => { props.hideIfEmpty = v; })));
   }
+
+  box.append(element("h3", "", "マスク・変形・合成"));
+  box.append(field("マスク／クリップ", selectInput(props.clip, CLIP_STYLES, v => {
+    props.clip = v;
+  })));
+  box.append(field("回転（度）", numberInput(props.rotation, -180, 180, v => {
+    props.rotation = v;
+  })));
+  const skewRow = element("div", "act-editor__row");
+  skewRow.append(
+    field("傾斜X（度）", numberInput(props.skewX, -45, 45, v => { props.skewX = v; })),
+    field("傾斜Y（度）", numberInput(props.skewY, -45, 45, v => { props.skewY = v; }))
+  );
+  box.append(skewRow);
+  box.append(field("ブレンドモード", selectInput(props.blendMode, BLEND_MODES, v => {
+    props.blendMode = v;
+  })));
+  box.append(field("ぼかし（filter）", numberInput(props.filterBlur, 0, 40, v => {
+    props.filterBlur = v;
+  }, 0.5)));
+  const filterRow = element("div", "act-editor__row");
+  filterRow.append(
+    field("明るさ", numberInput(props.brightness, 0, 3, v => { props.brightness = v; }, 0.05)),
+    field("彩度", numberInput(props.saturate, 0, 3, v => { props.saturate = v; }, 0.05))
+  );
+  box.append(filterRow);
 
   box.append(element("h3", "", "出現アニメーション"));
   box.append(field("種類", selectInput(

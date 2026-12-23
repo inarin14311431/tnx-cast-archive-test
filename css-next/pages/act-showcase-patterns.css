@@ -500,7 +500,63 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
    the --act-* custom properties: the editor sets its fixed palette, .act-custom maps them to the theme below. */
 .act-part {
   position: absolute;
+}
+
+/* The inner body carries the clip/mask, frame and content, so the outer
+   part's selection outline and resize handle stay unclipped in the editor. */
+.act-part__body {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
+}
+
+.act-canvas__bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1000;
+  pointer-events: none;
+}
+
+.act-canvas__bg--image {
+  inset: -80px;
+  background-size: cover;
+  background-position: center;
+}
+
+.act-canvas__bg-overlay {
+  position: absolute;
+  inset: 0;
+}
+
+.act-text--gradient {
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.act-shape__fill {
+  position: absolute;
+  inset: 0;
+}
+
+.act-shape--triangle {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.act-shape--parallelogram {
+  clip-path: polygon(22% 0, 100% 0, 78% 100%, 0 100%);
+}
+
+.act-shape--arrow {
+  clip-path: polygon(0 32%, 62% 32%, 62% 8%, 100% 50%, 62% 92%, 62% 68%, 0 68%);
+}
+
+.act-shape--star {
+  clip-path: polygon(50% 0, 62% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 38% 35%);
+}
+
+.act-shape--hexagon {
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
 }
 
 .act-part__corner {
@@ -539,18 +595,18 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
   border-right: 4px solid;
 }
 
-.act-part--title {
+.act-part__body--title {
   font-weight: 800;
   line-height: 1.15;
   text-shadow: 0 0 18px currentColor;
   white-space: pre-wrap;
 }
 
-.act-part--text {
+.act-part__body--text {
   white-space: pre-wrap;
 }
 
-.act-part--cast {
+.act-part__body--cast {
   border: 2px solid;
   border-radius: 14px;
   padding: 16px;
@@ -698,7 +754,7 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
   font-size: 38px;
 }
 
-.act-part--image {
+.act-part__body--image {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -740,7 +796,7 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
   background: transparent;
 }
 
-.act-part--badge {
+.act-part__body--badge {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -752,7 +808,7 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
   white-space: pre-wrap;
 }
 
-.act-part--quote {
+.act-part__body--quote {
   line-height: 1.45;
   white-space: pre-wrap;
   border-left: 5px solid currentColor;
@@ -775,6 +831,11 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
 
 .act-effect--glitch {
   background: repeating-linear-gradient(0deg, transparent 0 10px, currentColor 10px 13px, transparent 13px 24px);
+}
+
+/* the blend sits on the outer part: inside it (a stacking context) there is nothing to blend with.
+   A blendMode chosen for the part is inline and wins. */
+.act-part--effect:has(> .act-effect--glitch) {
   mix-blend-mode: screen;
 }
 
@@ -812,6 +873,67 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
 .act-effect--ring {
   background: radial-gradient(circle at center, transparent 52%, currentColor 53%,
     transparent 56%, transparent 68%, currentColor 69%, transparent 72%);
+}
+
+/* Looping effect motion (props.loop), separate from the entrance animation
+   on the outer part. Stopped when the visitor prefers reduced motion. */
+.act-loop--scan-flow::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 35%;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent,
+    color-mix(in srgb, currentColor 45%, transparent), transparent);
+  animation: act-loop-scan-flow var(--act-loop-duration, 4000ms) linear infinite;
+}
+
+.act-loop--sparkle-drift {
+  animation: act-loop-sparkle-drift var(--act-loop-duration, 4000ms) linear infinite;
+}
+
+.act-loop--neon-flicker {
+  animation: act-loop-neon-flicker var(--act-loop-duration, 4000ms) linear infinite;
+}
+
+.act-loop--pulse {
+  animation: act-loop-pulse var(--act-loop-duration, 4000ms) ease-in-out infinite;
+}
+
+@keyframes act-loop-scan-flow {
+  from { transform: translateY(-110%); }
+  to { transform: translateY(320%); }
+}
+
+@keyframes act-loop-sparkle-drift {
+  from { background-position: 0 0, 23px 31px, 61px 17px; }
+  to { background-position: 90px 90px, 80px 88px, 192px 148px; }
+}
+
+/* Opacity is relative to the part's own opacity (--act-loop-opacity). */
+@keyframes act-loop-neon-flicker {
+  0%, 100% { opacity: var(--act-loop-opacity, 1); filter: brightness(1); }
+  8% { opacity: calc(var(--act-loop-opacity, 1) * 0.55); filter: brightness(0.7); }
+  12% { opacity: var(--act-loop-opacity, 1); filter: brightness(1.25); }
+  46% { opacity: calc(var(--act-loop-opacity, 1) * 0.8); filter: brightness(0.9); }
+  52% { opacity: var(--act-loop-opacity, 1); filter: brightness(1.15); }
+  78% { opacity: calc(var(--act-loop-opacity, 1) * 0.65); filter: brightness(0.8); }
+}
+
+@keyframes act-loop-pulse {
+  0%, 100% { transform: scale(1); opacity: var(--act-loop-opacity, 1); }
+  50% { transform: scale(1.04); opacity: calc(var(--act-loop-opacity, 1) * 0.82); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .act-loop--scan-flow::after,
+  .act-loop--sparkle-drift,
+  .act-loop--neon-flicker,
+  .act-loop--pulse {
+    animation: none;
+  }
 }
 
 /* ---- Playback on the showcase page: one 1280x720 canvas scaled into its box ---- */
@@ -870,8 +992,8 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
 }
 
 /* long variables (the trailer, a handout) scroll inside their part instead of being cut off */
-.act-custom__canvas .act-part--title,
-.act-custom__canvas .act-part--text,
-.act-custom__canvas .act-part--quote {
+.act-custom__canvas .act-part__body--title,
+.act-custom__canvas .act-part__body--text,
+.act-custom__canvas .act-part__body--quote {
   overflow-y: auto;
 }

@@ -7,6 +7,7 @@ import {
   MAX_PARTS,
   SCENE_FRAMES,
   canAddPart,
+  clipCssFor,
   FRAME_VARIABLES,
   PC_SLOT,
   clampNumber,
@@ -20,12 +21,16 @@ import {
   keyframesFor,
   modesForFrame,
   movePartZ,
+  normalizeBackground,
   normalizeColor,
   normalizeImageUrl,
+  normalizeLayout,
   normalizePart,
   normalizePortraitUrl,
   parseState,
+  partFilter,
   partIsEmpty,
+  partTransform,
   resolveColor,
   resolveCustomScene,
   resolveVars,
@@ -445,4 +450,203 @@ test("portraits accept what the showcase screens show, and no script URL", () =>
     assert.equal(normalizePortraitUrl(url), url);
   }
   for (const url of ["javascript:alert(1)", "data:text/html,x", "../secret.png", ""]) assert.equal(normalizePortraitUrl(url), "");
+});
+
+test("backgrounds: colour keeps its form, gradient and image normalise", () => {
+  assert.deepEqual(
+    normalizeBackground({ kind: "color", value: "#123456" }),
+    { kind: "color", value: "#123456" }
+  );
+  assert.deepEqual(normalizeBackground(undefined), { kind: "color", value: "theme:bg" });
+  assert.deepEqual(normalizeBackground({ kind: "video", value: "#123456" }),
+    { kind: "color", value: "theme:bg" });
+  assert.deepEqual(
+    normalizeBackground({ kind: "gradient", from: "theme:bg", to: "#FF2A6D", angle: 999 }),
+    { kind: "gradient", from: "theme:bg", to: "#ff2a6d", angle: 360 }
+  );
+  assert.deepEqual(
+    normalizeBackground({ kind: "gradient", from: "nope", to: "theme:nope" }),
+    { kind: "gradient", from: "theme:bg", to: "theme:surface", angle: 135 }
+  );
+  assert.deepEqual(
+    normalizeBackground({
+      kind: "image", imageUrl: "https://example.test/bg.png", blur: 99, overlay: 2, value: "#101010"
+    }),
+    {
+      kind: "image", imageUrl: "https://example.test/bg.png", blur: 40, overlay: 1, value: "#101010"
+    }
+  );
+  // A typed URL that is not http(s) is dropped, the base colour stays.
+  assert.equal(
+    normalizeBackground({ kind: "image", imageUrl: "javascript:alert(1)" }).imageUrl,
+    ""
+  );
+});
+
+test("an image background is rejected wherever an image part is", () => {
+  const layout = createLayout([createPart("title")]);
+  layout.canvas.background = {
+    kind: "image", imageUrl: "https://example.test/bg.png", blur: 4, overlay: 0.5, value: "theme:bg"
+  };
+  assert.equal(normalizeLayout(clone(layout), "title").canvas.background.kind, "image");
+  assert.throws(
+    () => normalizeLayout(clone(layout), "title", { allowImage: false }),
+    /背景画像は使えません/
+  );
+  assert.equal(
+    resolveCustomScene({ customScenes: { title: clone(layout) } }, "title"),
+    null
+  );
+  // A gradient background plays in a published custom scene.
+  layout.canvas.background = { kind: "gradient", from: "theme:bg", to: "theme:pink", angle: 90 };
+  assert.equal(
+    resolveCustomScene({ customScenes: { title: clone(layout) } }, "title")
+      .canvas.background.kind,
+    "gradient"
+  );
+});
+
+test("old layouts without the new props get the defaults", () => {
+  const part = normalizePart({ type: "title", props: { text: "旧" } }, 0);
+  assert.equal(part.props.clip, "none");
+  assert.equal(part.props.rotation, 0);
+  assert.equal(part.props.skewX, 0);
+  assert.equal(part.props.blendMode, "normal");
+  assert.equal(part.props.filterBlur, 0);
+  assert.equal(part.props.brightness, 1);
+  assert.equal(part.props.saturate, 1);
+  assert.equal(part.props.textStrokeWidth, 0);
+  assert.equal(part.props.gradientText, false);
+  assert.equal(part.props.writingMode, "horizontal");
+  assert.equal(part.props.letterSpacing, 0);
+  assert.equal(part.props.italic, false);
+  const effect = normalizePart({ type: "effect", props: {} }, 0);
+  assert.equal(effect.props.loop, "none");
+  assert.equal(effect.props.loopDurationMs, 4000);
+});
+
+test("clip, transform and blend/filter props clamp and fall back", () => {
+  const part = normalizePart({
+    type: "cast",
+    props: {
+      clip: "star-wipe", rotation: 999, skewX: -99, skewY: 12,
+      blendMode: "url(x)", filterBlur: 99, brightness: -1, saturate: 99
+    }
+  }, 0);
+  assert.equal(part.props.clip, "none");
+  assert.equal(part.props.rotation, 180);
+  assert.equal(part.props.skewX, -45);
+  assert.equal(part.props.skewY, 12);
+  assert.equal(part.props.blendMode, "normal");
+  assert.equal(part.props.filterBlur, 40);
+  assert.equal(part.props.brightness, 0);
+  assert.equal(part.props.saturate, 3);
+
+  for (const clip of ["diagonal", "circle", "hexagon", "corner-cut"]) {
+    assert.match(clipCssFor(clip).clipPath, /^(polygon|ellipse)\(/, clip);
+  }
+  for (const clip of ["fade-bottom", "fade-right"]) {
+    assert.match(clipCssFor(clip).maskImage, /^linear-gradient\(/, clip);
+  }
+  assert.deepEqual(clipCssFor("none"), {});
+  assert.deepEqual(clipCssFor("nope"), {});
+});
+
+test("shape parts normalise and count towards the part limit", () => {
+  const shape = normalizePart(
+    { type: "shape", props: { shape: "star", color: "#FFD700", opacity: 2 } }, 0
+  );
+  assert.equal(shape.props.shape, "star");
+  assert.equal(shape.props.color, "#ffd700");
+  assert.equal(shape.props.opacity, 1);
+  assert.equal(normalizePart({ type: "shape", props: { shape: "blob" } }, 0).props.shape, "triangle");
+  for (const kind of ["triangle", "parallelogram", "arrow", "star", "hexagon"]) {
+    assert.equal(createPart("shape", { props: { shape: kind } }).props.shape, kind);
+  }
+  const full = createLayout(Array.from({ length: MAX_PARTS }, () => createPart("shape")));
+  assert.equal(canAddPart(full, "shape").ok, false);
+  assert.throws(
+    () => normalizeLayout(
+      { version: 1, parts: Array.from({ length: MAX_PARTS + 1 }, () => ({ type: "shape" })) },
+      "title"
+    ),
+    /パーツ上限/
+  );
+});
+
+test("text-effect props normalise on every text type", () => {
+  for (const type of ["title", "text", "badge", "quote"]) {
+    const part = normalizePart({
+      type,
+      props: {
+        textStrokeWidth: 99, textStrokeColor: "#ABCDEF", gradientText: true,
+        gradientColor: "theme:pink", writingMode: "vertical", letterSpacing: 999,
+        italic: true
+      }
+    }, 0);
+    assert.equal(part.props.textStrokeWidth, 12, type);
+    assert.equal(part.props.textStrokeColor, "#abcdef", type);
+    assert.equal(part.props.gradientText, true, type);
+    assert.equal(part.props.gradientColor, "theme:pink", type);
+    assert.equal(part.props.writingMode, "vertical", type);
+    assert.equal(part.props.letterSpacing, 60, type);
+    assert.equal(part.props.italic, true, type);
+  }
+  const bad = normalizePart({
+    type: "title",
+    props: { gradientText: "yes", writingMode: "diagonal", italic: 1, letterSpacing: -99 }
+  }, 0);
+  assert.equal(bad.props.gradientText, false);
+  assert.equal(bad.props.writingMode, "horizontal");
+  assert.equal(bad.props.italic, false);
+  assert.equal(bad.props.letterSpacing, -2);
+  // Non-text parts do not grow text props.
+  assert.equal("gradientText" in normalizePart({ type: "cast", props: {} }, 0).props, false);
+});
+
+test("effect loop props normalise", () => {
+  for (const loop of ["scan-flow", "sparkle-drift", "neon-flicker", "pulse"]) {
+    const part = normalizePart(
+      { type: "effect", props: { loop, loopDurationMs: 2500 } }, 0
+    );
+    assert.equal(part.props.loop, loop);
+    assert.equal(part.props.loopDurationMs, 2500);
+  }
+  const bad = normalizePart(
+    { type: "effect", props: { loop: "spin", loopDurationMs: 1 } }, 0
+  );
+  assert.equal(bad.props.loop, "none");
+  assert.equal(bad.props.loopDurationMs, 500);
+  assert.equal(
+    normalizePart({ type: "effect", props: { loopDurationMs: 99999 } }, 0).props.loopDurationMs,
+    20000
+  );
+});
+
+test("entrance keyframes keep the base transform and filter", () => {
+  const props = { rotation: -8, skewX: 6, filterBlur: 2, brightness: 1.2, saturate: 1 };
+  assert.equal(partTransform(props), "rotate(-8deg) skewX(6deg)");
+  assert.equal(partTransform({ rotation: 0, skewX: 0, skewY: 0 }), "");
+  assert.equal(partFilter(props), "blur(2px) brightness(1.2)");
+  assert.equal(partFilter({ filterBlur: 0, brightness: 1, saturate: 1 }), "");
+
+  const slide = keyframesFor("slide-left", props);
+  assert.equal(slide[0].transform, "translateX(-70px) rotate(-8deg) skewX(6deg)");
+  assert.equal(slide[1].transform, "rotate(-8deg) skewX(6deg)");
+  const zoom = keyframesFor("zoom", props);
+  assert.equal(zoom[1].transform, "rotate(-8deg) skewX(6deg)");
+  const glitch = keyframesFor("glitch", props);
+  assert.equal(glitch[0].filter, "blur(2px) brightness(1.2) hue-rotate(90deg)");
+  assert.equal(glitch.at(-1).filter, "blur(2px) brightness(1.2)");
+  assert.equal(glitch.at(-1).transform, "rotate(-8deg) skewX(6deg)");
+  // Without props the original keyframes are unchanged.
+  assert.equal(keyframesFor("slide-left")[1].transform, "translateX(0)");
+  assert.equal(keyframesFor("glitch").at(-1).filter, "none");
+});
+
+test("the glitch effect blends on the outer part, where the canvas is behind it", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const css = await readFile(new URL("../css-next/pages/act-showcase-patterns.css", import.meta.url), "utf8");
+  assert.match(css, /\.act-part--effect:has\(> \.act-effect--glitch\) \{\s*mix-blend-mode: screen;/);
+  assert.doesNotMatch(css.match(/\n\.act-effect--glitch \{[^}]*\}/)[0], /mix-blend-mode/);
 });
