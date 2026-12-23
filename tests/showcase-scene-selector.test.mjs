@@ -159,8 +159,8 @@ test("a missing host or field mounts nothing", () => {
   assert.equal(mountSceneSelector({ host: doc.createElement("details"), field: null, doc }), null);
 });
 
-test("the real SCENE_PATTERNS offers pattern b on every frame and a pattern c on the title frame", () => {
-  assert.deepEqual(selectableFrames(), [{ frame: "loading", patterns: ["a", "b"] }, { frame: "title", patterns: ["a", "b", "c"] }, { frame: "trailer", patterns: ["a", "b"] }, { frame: "handout-assign", patterns: ["a", "b"] }, { frame: "ready", patterns: ["a", "b"] }, { frame: "finale", patterns: ["a", "b"] }]);
+test("the real SCENE_PATTERNS offers pattern b on every frame and a pattern c on the title frame, and custom on every frame", () => {
+  assert.deepEqual(selectableFrames(), [{ frame: "loading", patterns: ["a", "b", "custom"] }, { frame: "title", patterns: ["a", "b", "c", "custom"] }, { frame: "trailer", patterns: ["a", "b", "custom"] }, { frame: "handout-assign", patterns: ["a", "b", "custom"] }, { frame: "ready", patterns: ["a", "b", "custom"] }, { frame: "finale", patterns: ["a", "b", "custom"] }]);
 });
 
 test("the generator page has the hidden fieldset with the one hidden field in it, and the loader mounts the selector", async () => {
