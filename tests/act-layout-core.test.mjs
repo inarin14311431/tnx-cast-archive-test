@@ -643,3 +643,10 @@ test("entrance keyframes keep the base transform and filter", () => {
   assert.equal(keyframesFor("slide-left")[1].transform, "translateX(0)");
   assert.equal(keyframesFor("glitch").at(-1).filter, "none");
 });
+
+test("the glitch effect blends on the outer part, where the canvas is behind it", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const css = await readFile(new URL("../css-next/pages/act-showcase-patterns.css", import.meta.url), "utf8");
+  assert.match(css, /\.act-part--effect:has\(> \.act-effect--glitch\) \{\s*mix-blend-mode: screen;/);
+  assert.doesNotMatch(css.match(/\n\.act-effect--glitch \{[^}]*\}/)[0], /mix-blend-mode/);
+});

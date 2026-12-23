@@ -831,6 +831,11 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
 
 .act-effect--glitch {
   background: repeating-linear-gradient(0deg, transparent 0 10px, currentColor 10px 13px, transparent 13px 24px);
+}
+
+/* the blend sits on the outer part: inside it (a stacking context) there is nothing to blend with.
+   A blendMode chosen for the part is inline and wins. */
+.act-part--effect:has(> .act-effect--glitch) {
   mix-blend-mode: screen;
 }
 
