@@ -8,13 +8,16 @@ import {
   CANVAS_WIDTH,
   PC_SLOT,
   castForSlot,
+  clipCssFor,
   cssColor,
   keyframesFor,
   normalizeImageUrl,
   normalizePortraitUrl,
+  partFilter,
   partIsEmpty,
+  partTransform,
   resolveVars
-} from "./act-layout-core.js?v=d4565cb5";
+} from "./act-layout-core.js?v=e0728d5e";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);
@@ -43,6 +46,32 @@ function applyFrameAndShadow(node, props) {
     node.style.textShadow = `0 0 ${props.glow}px currentColor, `
       + `0 0 ${Math.round(props.glow * 0.45)}px currentColor`;
   }
+}
+
+// Text effects of title/text/badge/quote. Stroke/writing-mode/spacing/italic
+// go on the body (they inherit); a gradient fill goes on each text span, so a
+// badge keeps its pill background and a quote's speaker gets its own gradient.
+function applyTextEffects(body, spans, props) {
+  if (props.textStrokeWidth > 0) {
+    body.style.webkitTextStroke = `${props.textStrokeWidth}px ${cssColor(props.textStrokeColor)}`;
+  }
+  if (props.writingMode === "vertical") {
+    body.style.writingMode = "vertical-rl";
+    body.style.overflowX = "auto";
+  }
+  if (props.letterSpacing) body.style.letterSpacing = `${props.letterSpacing}px`;
+  if (props.italic) body.style.fontStyle = "italic";
+  if (props.gradientText) {
+    for (const span of spans) {
+      span.classList.add("act-text--gradient");
+      span.style.backgroundImage =
+        `linear-gradient(90deg, ${cssColor(props.color)}, ${cssColor(props.gradientColor)})`;
+    }
+  }
+}
+
+function textSpan(doc, text) {
+  return element(doc, "span", "act-text__content", text);
 }
 
 function appendCorners(doc, node, color) {
@@ -103,7 +132,9 @@ function fillPart(doc, node, part, context, mode) {
     node.style.textAlign = props.align;
     if (part.type === "title") node.style.fontWeight = String(props.fontWeight);
     else node.style.lineHeight = String(props.lineHeight);
-    node.textContent = resolveVars(props.text, context).text;
+    const span = textSpan(doc, resolveVars(props.text, context).text);
+    node.append(span);
+    applyTextEffects(node, [span], props);
     return;
   }
   if (part.type === "cast") {
@@ -153,19 +184,35 @@ function fillPart(doc, node, part, context, mode) {
     node.style.color = cssColor(props.color);
     node.style.background = cssColor(props.backgroundColor);
     node.style.fontSize = `${props.fontSize}px`;
-    node.textContent = resolveVars(props.text, context).text;
+    const span = textSpan(doc, resolveVars(props.text, context).text);
+    node.append(span);
+    applyTextEffects(node, [span], props);
     return;
   }
   if (part.type === "quote") {
     node.style.color = cssColor(props.color);
     node.style.fontSize = `${props.fontSize}px`;
-    node.append(doc.createTextNode(resolveVars(props.text, context).text));
+    const span = textSpan(doc, resolveVars(props.text, context).text);
+    node.append(span);
+    const spans = [span];
     if (props.speaker) {
-      node.append(element(
+      const speaker = element(
         doc, "span", "act-quote__speaker",
         `— ${resolveVars(props.speaker, context).text}`
-      ));
+      );
+      node.append(speaker);
+      spans.push(speaker);
     }
+    applyTextEffects(node, spans, props);
+    return;
+  }
+  if (part.type === "shape") {
+    // The geometry is the fill's clip-path, so the part's own clip/mask (on
+    // the body) still applies on top of it.
+    const fill = element(doc, "div", `act-shape__fill act-shape--${props.shape}`);
+    fill.style.background = cssColor(props.color);
+    node.style.opacity = String(props.opacity);
+    node.append(fill);
     return;
   }
   if (part.type === "effect") {
@@ -173,15 +220,28 @@ function fillPart(doc, node, part, context, mode) {
     node.style.color = cssColor(props.color);
     node.style.opacity = String(props.opacity);
     if (props.kind === "neon-frame") node.style.borderColor = cssColor(props.color);
+    if (props.loop && props.loop !== "none") {
+      node.classList.add(`act-loop--${props.loop}`);
+      node.style.setProperty("--act-loop-duration", `${props.loopDurationMs}ms`);
+      node.style.setProperty("--act-loop-opacity", String(props.opacity));
+    }
   }
 }
 
 // Builds one part element at its canvas coordinates. In edit mode an empty
 // hideIfEmpty part is shown as a ghost and the selected part gets a resize
 // handle; in preview mode empty hideIfEmpty parts are not rendered at all.
+//
+// Two elements: the outer .act-part carries position, rotation/skew,
+// blend/filter and the entrance animation; the inner .act-part__body carries
+// the clip/mask, frame/shadow, the looping effect motion and the content.
+// That keeps the editor's selection outline and resize handle unclipped, the
+// loop from overriding the base transform/filter, and the entrance opacity
+// from replacing a part's own opacity.
 export function createPartElement(part, context, { mode = "edit", selected = false, doc = document } = {}) {
   const empty = partIsEmpty(part, context);
   if (mode === "preview" && empty && part.props.hideIfEmpty) return null;
+  const props = part.props;
   const node = element(doc, "div", `act-part act-part--${part.type}`);
   node.dataset.partId = part.id;
   node.style.left = `${part.x}px`;
@@ -190,10 +250,27 @@ export function createPartElement(part, context, { mode = "edit", selected = fal
   node.style.height = `${part.h}px`;
   node.style.zIndex = String(part.z);
   if (!part.visible) node.style.display = "none";
-  if (empty && part.props.hideIfEmpty) node.classList.add("act-part--empty-ghost");
-  applyFrameAndShadow(node, part.props);
-  fillPart(doc, node, part, context, mode);
-  if (part.props.frameStyle === "corner") appendCorners(doc, node, cssColor(part.props.frameColor));
+  if (empty && props.hideIfEmpty) node.classList.add("act-part--empty-ghost");
+  const transform = partTransform(props);
+  if (transform) node.style.transform = transform;
+  if (props.blendMode && props.blendMode !== "normal") {
+    node.style.mixBlendMode = props.blendMode;
+  }
+  const filter = partFilter(props);
+  if (filter) node.style.filter = filter;
+
+  const body = element(doc, "div", `act-part__body act-part__body--${part.type}`);
+  const clip = clipCssFor(props.clip);
+  if (clip.clipPath) body.style.clipPath = clip.clipPath;
+  if (clip.maskImage) {
+    body.style.maskImage = clip.maskImage;
+    body.style.webkitMaskImage = clip.maskImage;
+  }
+  applyFrameAndShadow(body, props);
+  fillPart(doc, body, part, context, mode);
+  if (props.frameStyle === "corner") appendCorners(doc, body, cssColor(props.frameColor));
+  node.append(body);
+
   if (mode === "edit" && selected) {
     node.classList.add("act-part--selected");
     const handle = element(doc, "div", "act-part__handle");
@@ -203,14 +280,47 @@ export function createPartElement(part, context, { mode = "edit", selected = fal
   return node;
 }
 
+// The gradient/image background layer behind the parts (a plain colour is
+// the stage's own background). The image URL is re-checked here as well.
+function backgroundLayer(doc, background) {
+  if (background.kind === "gradient") {
+    const layer = element(doc, "div", "act-canvas__bg");
+    layer.style.backgroundImage =
+      `linear-gradient(${background.angle}deg, ${cssColor(background.from)}, ${cssColor(background.to)})`;
+    return layer;
+  }
+  if (background.kind === "image") {
+    const layer = element(doc, "div", "act-canvas__bg act-canvas__bg--image");
+    const imageUrl = normalizeImageUrl(background.imageUrl);
+    if (imageUrl) layer.style.backgroundImage = `url(${JSON.stringify(imageUrl)})`;
+    if (background.blur > 0) layer.style.filter = `blur(${background.blur}px)`;
+    if (background.overlay > 0) {
+      const overlay = element(doc, "div", "act-canvas__bg-overlay");
+      overlay.style.backgroundColor = cssColor("theme:bg");
+      overlay.style.opacity = String(background.overlay);
+      layer.append(overlay);
+    }
+    return layer;
+  }
+  return null;
+}
+
 // Renders a whole layout into the stage element, applying the canvas
-// background colour. The stage itself is sized/transformed by the caller.
+// background. The stage itself is sized/transformed by the caller. The stage
+// is isolated so a part's blend mode blends with the canvas, not the page.
 export function renderLayout(stage, layout, context, options = {}) {
   const doc = stage.ownerDocument || document;
+  const background = layout.canvas.background;
   stage.style.width = `${CANVAS_WIDTH}px`;
   stage.style.height = `${CANVAS_HEIGHT}px`;
-  stage.style.backgroundColor = cssColor(layout.canvas.background.value);
+  stage.style.isolation = "isolate";
+  stage.style.backgroundImage = "";
+  stage.style.backgroundColor = cssColor(
+    background.kind === "gradient" ? background.from : background.value
+  );
   stage.replaceChildren();
+  const layer = backgroundLayer(doc, background);
+  if (layer) stage.append(layer);
   const parts = [...layout.parts].sort((a, b) => a.z - b.z);
   for (const part of parts) {
     const node = createPartElement(part, context, {
@@ -232,7 +342,7 @@ export function playLayoutPreview(stage, layout, context, { reducedMotion = fals
     const node = stage.querySelector(`[data-part-id="${CSS.escape(part.id)}"]`);
     if (!node || typeof node.animate !== "function") continue;
     animations.push(node.animate(
-      keyframesFor(reducedMotion ? "none" : part.animation.kind),
+      keyframesFor(reducedMotion ? "none" : part.animation.kind, part.props),
       {
         delay: reducedMotion ? 0 : part.animation.delayMs,
         duration: Math.max(1, part.animation.durationMs),

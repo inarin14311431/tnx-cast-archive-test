@@ -397,11 +397,32 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
 - 保存先: `showcase_data.customScenes[frame]`(`frame` は `SCENE_FRAMES` の6つ)。値はレイアウト
   `{ version: 1, canvas: { width: 1280, height: 720, background: { kind: "color", value } }, parts: [...] }`。
 - 読み出し: `resolveCustomScene(showcaseData, frame)`。使えなければ `null`(呼び出し側で `a` にする)。
-  使えないもの: データなし、version違い、parts が配列でない・空、未知の種別、上限超過(パーツ10・キャスト6)、`image` パーツを含む。
-  パーツ内の値の誤りは、丸めるか既定値にする。
+  使えないもの: データなし、version違い、parts が配列でない・空、未知の種別、上限超過(パーツ10・キャスト6)、`image` パーツを含む、
+  背景が `image`(下記)。パーツ内の値の誤りは、丸めるか既定値にする。欠けた新しい `props` は既定値になる(旧JSONはそのまま読める)。
 - 色: `"theme:<key>"`(テーマ追従。新規パーツの既定)または `"#rrggbb"`(固定)。`<key>` は `PALETTE_KEYS`。
   描画時は `cssColor` で `var(--act-<key>)` にする(表示側がこの変数を定義する)。
 - 画像: キャスト立ち絵だけ。画像URLを入力する `image` パーツは使わない(エディタの試作では使える)。
+- 背景 `canvas.background` は3種。`{ kind: "color", value }`(従来形、そのまま)、
+  `{ kind: "gradient", from, to, angle }`(2色+角度0〜360)、
+  `{ kind: "image", imageUrl, blur, overlay, value }`(`imageUrl` は http(s) のみ、`blur` 0〜40、`overlay` は暗転の不透明度0〜1、
+  `value` は画像の下地の色)。背景画像は `image` パーツと同じ「入力したURL」なので、`allowImage: false`(公開再生・生成画面・
+  JSON受け渡し)ではレイアウトごと使えない。単体エディタでのみ使え、埋め込みエディタでは選べない。
+- パーツは9種(`title` `text` `cast` `image` `decoration` `badge` `quote` `shape` `effect`)。上限は合計10・キャスト6のまま
+  (`shape` も10に含む)。`shape` は `props.shape`(`triangle` `parallelogram` `arrow` `star` `hexagon`)を clip-path で描く図形で、
+  `color` / `opacity` を持つ。
+- 全パーツ共通の `props`: `clip`(`none` `diagonal` `circle` `hexagon` `corner-cut` `fade-bottom` `fade-right`。
+  フェードは mask、それ以外は clip-path)、`rotation`(-180〜180)、`skewX` / `skewY`(-45〜45)、
+  `blendMode`(`normal` `screen` `multiply` `overlay` `lighten` `darken` `soft-light` `hard-light` `difference`)、
+  `filterBlur`(0〜40)、`brightness` / `saturate`(0〜3、既定1)。出現アニメーションの keyframe には基本の
+  transform / filter を含めるので、回転・傾斜・ぼかしは出現中も終わった後も残る(glitch の色相回転は基本 filter に重ねる)。
+  描画は外側要素(位置・変形・合成・出現)と内側要素(マスク・枠・ループ・中身)の2段で、ループやマスクが
+  基本の変形やエディタのハンドルを上書き・切り取らない。
+- 文字パーツ(`title` `text` `badge` `quote`)の `props`: `textStrokeWidth`(0〜12)と `textStrokeColor`、
+  `gradientText`(真なら文字色→`gradientColor` のグラデーション。バッジの地色は残る)、
+  `writingMode`(`horizontal` / `vertical`)、`letterSpacing`(-2〜60px)、`italic`。傾きは共通の `rotation` / `skewX`。
+- `effect` パーツのループ: `props.loop`(`none` `scan-flow` `sparkle-drift` `neon-flicker` `pulse`)と
+  `loopDurationMs`(500〜20000)。出現アニメーションとは別枠の CSS アニメーションで、
+  `prefers-reduced-motion` では止まる。
 - キャスト枠の `slot`: 1〜6(出演順)、または `"pc"`(handout-assign の「今のPC」。他の枠では空)。
 - 変数(`FRAME_VARIABLES`)。値は `createVariableContext(model, { frame, pcIndex })` がアクト紹介の model から作る。
   その枠で使えない変数と未知の変数は、書いたまま残す。置換結果は `textContent` で使う(HTMLにしない)。
