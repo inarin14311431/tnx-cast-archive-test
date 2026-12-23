@@ -1,8 +1,8 @@
 // Playback of the "custom" scene pattern (docs/ACT_SHOWCASE_SCENES.md section 8). Imported only by a showcase whose
 // composition names it, so other showcases load nothing more. Everything that can make a frame unusable is decided here
 // before the page draws anything: such a frame is turned back into pattern "a".
-import { CANVAS_HEIGHT, CANVAS_WIDTH, createVariableContext, resolveCustomScene } from "./act-layout-core.js?v=e7ca16d9";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=f4567ba6";
+import { CANVAS_HEIGHT, CANVAS_WIDTH, createVariableContext, resolveCustomScene } from "./act-layout-core.js?v=d4565cb5";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=d38bb1fd";
 import { CUSTOM_PATTERN, DEFAULT_SCENE_PATTERN, SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
 import { getImageObjectPosition, getImageScale, getImageTransformOrigin } from "./image-focus.js?v=d32e5230";
 

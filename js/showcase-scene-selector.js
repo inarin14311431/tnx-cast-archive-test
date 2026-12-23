@@ -6,7 +6,7 @@ import {
   formatSceneSelectionField,
   parseSceneSelectionField
 } from "./act-showcase-scenes.js?v=a4f64116";
-import { mountCustomScenes } from "./showcase-custom-scenes.js?v=3ccb9131";
+import { mountCustomScenes } from "./showcase-custom-scenes.js?v=7a6f3256";
 import { summarizeScenes } from "./showcase-generator-summary.js?v=5485bc1c";
 
 // The scene composition choice of the generator (docs/ACT_SHOWCASE_SCENES.md section 6 #6): one row of buttons ("A 標準" / "B:<name>")

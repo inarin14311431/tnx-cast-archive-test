@@ -31,7 +31,7 @@ try {
   await import("./act-showcase-writing-patterns.js?v=155018b2");
   await import("./act-showcase-cinematic-layout-v2.js?v=110b2f05");
   await import("./act-showcase-handout-live-frame.js?v=a6de4993");
-  await import("./act-showcase-page.js?v=2136c3c5");
+  await import("./act-showcase-page.js?v=d0a5c6f7");
   await import("./act-showcase-scenario-writer.js?v=14650d23");
   await import("./act-showcase-supporting-cast.js?v=478738af");
   await import("./act-showcase-final-trailer.js?v=f44c1878");

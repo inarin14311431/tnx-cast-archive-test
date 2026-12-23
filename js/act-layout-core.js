@@ -629,6 +629,33 @@ export function serializeState(state) {
   return JSON.stringify(state, null, 2);
 }
 
+// ---- One scene's layout as a file, to hand to someone else (docs/ACT_SHOWCASE_SCENES.md section 8.3) ----
+export const SCENE_FILE_TYPE = "tnx-act-layout";
+export const MAX_SCENE_FILE_CHARS = 200000;
+
+export function serializeSceneFile(layout, frame) {
+  return JSON.stringify({ type: SCENE_FILE_TYPE, version: LAYOUT_VERSION, frame, layout }, null, 2);
+}
+
+// The layout in a file someone made: a scene file, a bare layout, or the standalone editor's saved state (its section of
+// `frame`). Validated like a published custom scene (no image URLs); throws with a message for the writer.
+export function parseSceneFile(text, frame) {
+  if (String(text ?? "").length > MAX_SCENE_FILE_CHARS) throw new Error("ファイルが大きすぎます");
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("JSONとして読み取れませんでした");
+  }
+  let raw = parsed;
+  if (parsed?.type === SCENE_FILE_TYPE) raw = parsed.layout;
+  else if (Array.isArray(parsed?.sections)) raw = parsed.sections.find(item => item?.key === frame)?.layout;
+  if (!raw || !Array.isArray(raw.parts)) throw new Error("レイアウトのJSONではありません");
+  const layout = normalizeLayout(raw, frame, { allowImage: false });
+  if (!layout.parts.length) throw new Error("パーツがありません");
+  return layout;
+}
+
 // Changing a section's mode never touches its custom layout.
 export function withSectionMode(state, frame, mode) {
   if (!isValidMode(frame, mode)) throw new Error(`${frame}: modeが不正です（${mode}）`);

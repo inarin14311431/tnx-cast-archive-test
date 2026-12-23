@@ -36,6 +36,14 @@ test("a custom frame is edited in the dialog, comes back to the generator and is
   await editor.locator("#act-props textarea").blur();
   // the preview shows the values of the act in the generator
   await expect(editor.locator("#act-stage")).toContainText(`カスタムの確認 / ${MOCK_PUBLIC_CASTS[0].character_name}`);
+  // the scene can be saved as a file and read back
+  const download = page.waitForEvent("download");
+  await editor.locator("#act-embed-export").click();
+  const file = await (await download).path();
+  await editor.locator("#act-props textarea").fill("書き換え");
+  await editor.locator("#act-props textarea").blur();
+  await editor.locator("#act-embed-file").setInputFiles(file);
+  await expect(editor.locator("#act-stage")).toContainText("カスタムの確認 /");
   await editor.getByRole("button", { name: "生成画面に反映" }).click();
 
   await expect(page.locator(".scene-editor-dialog")).toHaveCount(0);
