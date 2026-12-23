@@ -1,4 +1,4 @@
-import { calculateCombatSpeed } from "./sheet-ability-calculation.js?v=a8512744";
+import { calculateCombatSpeed } from "./sheet-ability-calculation.js?v=15c61eaf";
 
 (() => {
   function initializeSheetSidebarActions() {

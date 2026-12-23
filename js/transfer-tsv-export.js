@@ -22,7 +22,23 @@ const OPEN_HINTS = {
 };
 
 const { transferButton, bookmarkletButton, openButton } = ensureButtons();
-const publicId = new URLSearchParams(location.search).get("id")?.trim() || "";
+// A newly created cast only gains its id in the URL after the first save, so the id
+// must be re-read instead of captured once at module load.
+let publicId = readPublicIdFromUrl();
+
+function readPublicIdFromUrl() {
+  return new URLSearchParams(location.search).get("id")?.trim() || "";
+}
+
+function refreshPublicId() {
+  const next = readPublicIdFromUrl();
+  if (next) publicId = next;
+  if (transferButton) {
+    transferButton.disabled = !publicId;
+    transferButton.title = publicId ? "" : "キャストを保存すると利用できます。";
+  }
+  return publicId;
+}
 const isSheetEditor = Boolean(document.querySelector("#character-name"));
 
 if (bookmarkletButton) initialize();
@@ -75,13 +91,16 @@ function initialize() {
   }
   if (transferButton) {
     transferButton.addEventListener("click", copyTransferTsv);
-    transferButton.disabled = !publicId;
-    if (!publicId) transferButton.title = "キャストを保存すると利用できます。";
+    refreshPublicId();
+    window.addEventListener("tnx:sheet-save-state", event => {
+      if (event.detail?.state === "saved") refreshPublicId();
+    });
   }
   if (bookmarkletButton) bookmarkletButton.title = "転記先サイトで実行するブックマークレットをコピーします。";
 }
 
 async function copyTransferTsv() {
+  refreshPublicId();
   if (!publicId || transferButton.disabled) return;
   setState(transferButton, "copying");
   try {

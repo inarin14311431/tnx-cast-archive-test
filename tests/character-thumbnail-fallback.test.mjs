@@ -68,7 +68,8 @@ function fakeSupabase(missingColumn) {
           const usesThumbnailColumn = columns.includes("image_thumbnail_url");
           const chain = {
             eq() { return chain; },
-            order() {
+            order() { return chain; },
+            range() {
               if (usesThumbnailColumn && missingColumn) {
                 return Promise.resolve({ data: null, error: { message: `column ${table}.image_thumbnail_url does not exist` } });
               }
@@ -89,7 +90,7 @@ function fakeSupabase(missingColumn) {
 }
 
 function loadQueryPublicCharacters(supabase) {
-  const body = extractBetween(archiveSource, "async function queryPublicCharacters", "function isMissingColumnError") +
+  const body = extractBetween(archiveSource, "const PUBLIC_CHARACTER_PAGE_SIZE", "function isMissingColumnError") +
     extractBetween(archiveSource, "function isMissingColumnError", "function populateFilters");
   const columns = extractBetween(archiveSource, "const FULL_CHARACTER_COLUMNS", "const ALLOWED_PAGE_SIZES");
   const factory = new Function("supabase", `${columns}\n${body}\nreturn queryPublicCharacters;`);

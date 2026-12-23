@@ -23,9 +23,9 @@ export function renderAbilityCards(abilities = []) {
   return abilities.map(([key, jp, en]) => `
     <article class="ability-card ability-matrix"><h3>${esc(jp)} <small>${esc(en)}</small></h3>
       <div class="ability-matrix__header"><span></span><strong>能力値</strong><strong>制御値</strong></div>
-      <div class="ability-matrix__row"><span>現在値</span><input id="${esc(key)}-base" type="number" min="0" value="0"><input id="${esc(key)}-control-base" type="number" min="0" value="0"></div>
-      <div class="ability-matrix__row"><span>補正値</span><input id="${esc(key)}-mod" type="number" value="0"><input id="${esc(key)}-control-mod" type="number" value="0"></div>
+      <div class="ability-matrix__row"><span>現在値</span><input id="${esc(key)}-base" type="number" min="0" max="999" value="0"><input id="${esc(key)}-control-base" type="number" min="0" max="999" value="0"></div>
+      <div class="ability-matrix__row"><span>補正値</span><input id="${esc(key)}-mod" type="number" min="-999" max="999" value="0"><input id="${esc(key)}-control-mod" type="number" min="-999" max="999" value="0"></div>
       <div class="ability-matrix__row ability-matrix__result"><span>最終値</span><strong id="${esc(key)}-final">0</strong><strong id="${esc(key)}-control-final">0</strong></div>
     </article>`).join("") + `
-    <article class="ability-card ability-card--cs"><h3>CS</h3><div class="cs-row"><label>現在値<input id="cs-base" type="number" value="0"></label><label>補正値<input id="cs-mod" type="number" value="0"></label><strong id="cs-final">0</strong></div></article>`;
+    <article class="ability-card ability-card--cs"><h3>CS</h3><div class="cs-row"><label>現在値<input id="cs-base" type="number" min="-999" max="999" value="0"></label><label>補正値<input id="cs-mod" type="number" min="-999" max="999" value="0"></label><strong id="cs-final">0</strong></div></article>`;
 }
