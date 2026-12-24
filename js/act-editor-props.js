@@ -6,8 +6,8 @@ import {
   CAST_PATTERN_SIZES, CLIP_STYLES, EFFECT_KINDS, FRAME_STYLES, IMAGE_SHAPES, LINEUP_LOOKS, LOOP_KINDS, MAX_CAST_SLOTS, MOTION_KINDS,
   PART_TYPES, PC_SLOT, SHAPE_KINDS, TEXT_ANIM_KINDS, TEXT_PART_TYPES, TRANSITION_KINDS, WRITING_MODES, clampNumber,
   createPart
-} from "./act-layout-core.js?v=690e95b2";
-import { element } from "./act-editor-fields.js?v=6f2d1c06";
+} from "./act-layout-core.js?v=348572c6";
+import { element } from "./act-editor-fields.js?v=35a0b0b3";
 
 export const DECORATION_LABELS = [["bar", "バー"], ["line", "線"], ["frame", "枠"]];
 
@@ -20,9 +20,9 @@ const isText = part => TEXT_PART_TYPES.includes(part.type);
 export const PART_CATEGORIES = Object.freeze([
   { id: "basic", label: "基本", open: true },
   { id: "content", label: "内容", open: true },
-  { id: "look", label: "見た目", open: true, keys: ["color", "backgroundColor", "fontSize", "fontWeight", "align", "lineHeight", "opacity", "thickness", "radius", "accentColor", ...CAST_TOGGLES] },
+  { id: "look", label: "見た目", open: true, keys: ["color", "barColor", "backgroundColor", "fontSize", "fontWeight", "align", "lineHeight", "opacity", "thickness", "radius", "accentColor", ...CAST_TOGGLES] },
   { id: "textFx", label: "文字効果", applies: isText, keys: ["textStrokeWidth", "textStrokeColor", "gradientText", "gradientColor", "writingMode", "letterSpacing", "italic"] },
-  { id: "textMotion", label: "文字の動き", applies: isText, keys: ["typewriter", "typeCharMs", "textAnim", "textAnimCharMs"] },
+  { id: "textMotion", label: "文字の動き", applies: isText, keys: ["typewriter", "typeCharMs", "typeMaxMs", "cursor", "textAnim", "textAnimCharMs"] },
   { id: "frame", label: "枠・影・発光", keys: ["frameStyle", "frameColor", "shadowBlur", "shadowColor", "glow", "hideIfEmpty"] },
   { id: "transform", label: "マスク・変形・合成", keys: ["clip", "rotation", "skewX", "skewY", "blendMode", "filterBlur", "brightness", "saturate"] },
   { id: "animation", label: "出現アニメーション", open: true, group: "animation" },
@@ -204,6 +204,12 @@ export function createPropsPanel({ fields, embed, commit, isCustom, currentFrame
       if ("text" in props) box.append(field("文字", variableArea(props.text, v => { props.text = v; })));
       if (part.type === "quote") box.append(field("話者（変数可）", variableArea(props.speaker, v => { props.speaker = v; })));
       if (part.type === "block") {
+        if (props.kind === "boot-log") {
+          box.append(
+            field("行（1行ずつ。空ならアクトの情報から自動）", variableArea(props.lines, v => { props.lines = v; })),
+            field("打ち終わるまでms", numberInput(props.durationMs, 0, 15000, v => { props.durationMs = v; }, 200))
+          );
+        }
         if (props.kind === "cast-lineup") {
           box.append(
             field("見せ方", selectInput(props.look, LINEUP_LOOKS, v => { props.look = v; })),
@@ -274,6 +280,7 @@ export function createPropsPanel({ fields, embed, commit, isCustom, currentFrame
       const { props } = part;
       if ("color" in props) box.append(field("色", colorInput(props.color, v => { props.color = v; })));
       if ("backgroundColor" in props) box.append(field("背景色", colorInput(props.backgroundColor, v => { props.backgroundColor = v; })));
+      if ("barColor" in props) box.append(field("バーの色", colorInput(props.barColor, v => { props.barColor = v; })));
       if ("accentColor" in props) box.append(field("アクセント色", colorInput(props.accentColor, v => { props.accentColor = v; })));
       if ("fontSize" in props) box.append(field("文字サイズ", numberInput(props.fontSize, 10, 160, v => { props.fontSize = v; })));
       if ("fontWeight" in props) {
@@ -318,6 +325,8 @@ export function createPropsPanel({ fields, embed, commit, isCustom, currentFrame
       box.append(
         field("1文字ずつ表示", checkInput(props.typewriter, v => { props.typewriter = v; })),
         field("速度：1文字あたりms（小さいほど速い）", numberInput(props.typeCharMs, 10, 500, v => { props.typeCharMs = v; }, 10)),
+        field("長文を打ち切るまでの上限ms", numberInput(props.typeMaxMs, 500, 30000, v => { props.typeMaxMs = v; }, 500)),
+        field("カーソルを出す", checkInput(props.cursor, v => { props.cursor = v; })),
         field("文字アニメーション", selectInput(props.textAnim, TEXT_ANIM_KINDS, v => { props.textAnim = v; })),
         field("文字アニメ速度：1文字あたりms", numberInput(props.textAnimCharMs, 10, 500, v => { props.textAnimCharMs = v; }, 10))
       );
