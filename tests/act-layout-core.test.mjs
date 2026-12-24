@@ -49,7 +49,8 @@ import {
   themeColor,
   validateState,
   withSectionMode,
-  handoutValues
+  handoutValues,
+  lineupColumns
 } from "../js/act-layout-core.js";
 import { TEMPLATES } from "../js/act-layout-templates.js";
 import { normalizeSceneSelection, resolveSceneComposition } from "../js/act-showcase-scenes.js";
@@ -803,5 +804,22 @@ test("every template is a usable handout-assign layout with a second step", () =
   for (const template of TEMPLATES["handout-assign"]) {
     const layout = normalizeLayout(JSON.parse(JSON.stringify(template.build())), "handout-assign", { allowImage: false });
     assert.equal(layout.parts.filter(part => part.phase === 2 && part.type === "block").length, 1, template.id);
+  }
+});
+
+test("cast-lineup: its own props, columns that suit the box, and templates for ready and finale", () => {
+  const [part] = normalizeLayout({ version: 1, parts: [{ type: "block", props: { kind: "cast-lineup", staggerMs: 9000, look: "x" } }] }, "ready").parts;
+  assert.equal(part.props.staggerMs, 2000);
+  assert.equal(part.props.look, "card");
+  assert.equal("slot" in part.props, false);
+  assert.equal(lineupColumns(6, 1160, 430), 6);
+  assert.equal(lineupColumns(3, 1160, 430), 3);
+  assert.equal(lineupColumns(6, 480, 700), 2);
+  assert.equal(lineupColumns(1, 1160, 430), 1);
+  for (const frame of ["ready", "finale"]) {
+    for (const template of TEMPLATES[frame]) {
+      const layout = normalizeLayout(JSON.parse(JSON.stringify(template.build())), frame, { allowImage: false });
+      assert.equal(layout.parts.filter(item => item.props.kind === "cast-lineup").length, 1, `${frame} ${template.id}`);
+    }
   }
 });

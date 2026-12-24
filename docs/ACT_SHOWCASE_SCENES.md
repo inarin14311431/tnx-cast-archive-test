@@ -442,13 +442,15 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
 - 上の動きはすべて `prefers-reduced-motion` では再生しない(文字は全文を最初から出す)。
   欠けた `camera` / `transition` / `motion` / `textAnim` は既定値になる(旧JSONはそのまま読める)。
 - キャスト枠の `slot`: 1〜6(出演順)、または `"pc"`(handout-assign の「今のPC」。他の枠では空)。
-- 演出ブロック `block`: `props.kind` で中身を決める。今は `assign-reveal`(SEARCHING → MATCH FOUND → 肖像と名前 →
-  スタイルカードがめくれる)だけ。`slot`(既定 `"pc"`)、`accentColor`、`searchMs`(0〜5000)、`showStyleCards`、`showPlayer`。
+- 演出ブロック `block`: `props.kind` で中身を決める。`assign-reveal`(SEARCHING → MATCH FOUND → 肖像と名前 →
+  スタイルカードがめくれる。`slot`(既定 `"pc"`)、`accentColor`、`searchMs`(0〜5000)、`showStyleCards`、`showPlayer`)と、
+  `cast-lineup`(割り当てのあるキャストを人数に合わせて並べる。`look`(`card` `circle`)、`accentColor`、`showName`、
+  `showStyle`、`showPlayer`、`staggerMs`(0〜2000))。
   自分の枠の大きさに合わせて描く(`js/act-layout-blocks.js`)。上限10には数え、キャスト6には数えない。未知の `kind` は
   レイアウトごと使えない。
 - 2段目 `part.phase: 2`(省略は1段目。`handout-assign` だけ、他の枠では捨てる): 2段目のパーツは `ASSIGN // PCn`
   ボタンの後に現れ、遅延は押した時点から数える。2段目に出すものがない PC では、ボタンを出さない。
-- ひな形は `js/act-layout-templates.js`(今は `handout-assign` の A風・B風)。
+- ひな形は `js/act-layout-templates.js`(`handout-assign` `ready` `finale` の A風・B風)。
 - 古い版は `block` を含むレイアウトを読めず、その枠は `a` になる。`phase` は無視し、追加した `{{pc.*}}` は書いたまま出る。
 - 変数(`FRAME_VARIABLES`)。値は `createVariableContext(model, { frame, pcIndex })` がアクト紹介の model から作る。
   その枠で使えない変数と未知の変数は、書いたまま残す。置換結果は `textContent` で使う(HTMLにしない)。

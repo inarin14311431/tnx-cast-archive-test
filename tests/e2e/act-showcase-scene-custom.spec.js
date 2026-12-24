@@ -120,3 +120,24 @@ test("parts of the second step wait for the ASSIGN button, on every PC", async (
   }
   expect(errors).toEqual([]);
 });
+
+test("the cast list shows as many casts as the act has, inside its box", async ({ page }) => {
+  test.setTimeout(120_000);
+  const template = TEMPLATES.ready.find(item => item.id === "a").build();
+  for (const count of [1, 3, 6]) {
+    const casts = Array.from({ length: count }, (_, index) => ({ ...showcaseData.casts[index % showcaseData.casts.length], slot: `CAST ${index + 1}` }));
+    await open(page, data({ casts, scenes: { ready: "custom" }, customScenes: { ready: template } }));
+    const advance = page.locator(".neotokyo-sequence__advance");
+    const ready = screen(page, "ready");
+    for (let guard = 0; guard < 20 && !(await ready.count()); guard += 1) await advance.click();
+    await expect(ready.locator(".act-lineup__item")).toHaveCount(count);
+    const box = await ready.locator(".act-lineup").boundingBox();
+    for (const item of await ready.locator(".act-lineup__item").all()) {
+      await expect(async () => {
+        const own = await item.boundingBox();
+        expect(own.x).toBeGreaterThanOrEqual(box.x - 1);
+        expect(own.x + own.width).toBeLessThanOrEqual(box.x + box.width + 1);
+      }).toPass();
+    }
+  }
+});

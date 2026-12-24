@@ -28,8 +28,8 @@ import {
   resolveVars,
   splitCharacters,
   typingMs
-} from "./act-layout-core.js?v=e5d2441f";
-import { fillBlock, playBlock } from "./act-layout-blocks.js?v=f5f88ac2";
+} from "./act-layout-core.js?v=690e95b2";
+import { fillBlock, playBlock } from "./act-layout-blocks.js?v=82957c51";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);

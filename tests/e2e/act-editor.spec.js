@@ -34,7 +34,7 @@ test("each part type shows its categories and every control sits in one of them"
   // in the order of the palette
   const expected = { title: TEXT_CATEGORIES, text: TEXT_CATEGORIES, cast: PLAIN_CATEGORIES, image: PLAIN_CATEGORIES,
     decoration: PLAIN_CATEGORIES, badge: TEXT_CATEGORIES, quote: TEXT_CATEGORIES, shape: PLAIN_CATEGORIES, effect: PLAIN_CATEGORIES,
-    block: PLAIN_CATEGORIES };
+    block: PLAIN_CATEGORIES, lineup: PLAIN_CATEGORIES };
   const labels = await page.locator("#act-palette button").allTextContents();
   expect(labels).toHaveLength(Object.keys(expected).length);
   for (const [index, type] of Object.keys(expected).entries()) {
@@ -102,7 +102,7 @@ test("a handout template is loaded, edited by step, and undone", async ({ page }
   await page.locator(".act-editor__modes button", { hasText: "カスタム" }).click();
   await page.locator("#act-template").selectOption("a");
   await expect(page.locator("#act-stage .act-assign__name")).toHaveText("サンプルキャスト1");
-  await expect(page.locator("#act-layers")).toContainText("〔2段目〕演出ブロック");
+  await expect(page.locator("#act-layers")).toContainText("〔2段目〕割り当て公開");
   await page.locator("#act-phase-view").selectOption("1");
   await expect(page.locator("#act-stage .act-part--block")).toBeHidden();
   await page.locator("#act-phase-view").selectOption("2");

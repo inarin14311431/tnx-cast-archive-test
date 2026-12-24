@@ -3,11 +3,11 @@
 
 import {
   ANIMATION_EASINGS, ANIMATION_KINDS, BACKGROUND_KINDS, BLEND_MODES, BLOCK_KINDS, CANVAS_HEIGHT, CANVAS_WIDTH, CAST_PATTERNS,
-  CAST_PATTERN_SIZES, CLIP_STYLES, EFFECT_KINDS, FRAME_STYLES, IMAGE_SHAPES, LOOP_KINDS, MAX_CAST_SLOTS, MOTION_KINDS,
+  CAST_PATTERN_SIZES, CLIP_STYLES, EFFECT_KINDS, FRAME_STYLES, IMAGE_SHAPES, LINEUP_LOOKS, LOOP_KINDS, MAX_CAST_SLOTS, MOTION_KINDS,
   PART_TYPES, PC_SLOT, SHAPE_KINDS, TEXT_ANIM_KINDS, TEXT_PART_TYPES, TRANSITION_KINDS, WRITING_MODES, clampNumber,
   createPart
-} from "./act-layout-core.js?v=e5d2441f";
-import { element } from "./act-editor-fields.js?v=0166f6d8";
+} from "./act-layout-core.js?v=690e95b2";
+import { element } from "./act-editor-fields.js?v=6f2d1c06";
 
 export const DECORATION_LABELS = [["bar", "バー"], ["line", "線"], ["frame", "枠"]];
 
@@ -204,9 +204,19 @@ export function createPropsPanel({ fields, embed, commit, isCustom, currentFrame
       if ("text" in props) box.append(field("文字", variableArea(props.text, v => { props.text = v; })));
       if (part.type === "quote") box.append(field("話者（変数可）", variableArea(props.speaker, v => { props.speaker = v; })));
       if (part.type === "block") {
-        box.append(field("ブロックの種類", selectInput(props.kind, BLOCK_KINDS, v => { props.kind = v; })));
+        if (props.kind === "cast-lineup") {
+          box.append(
+            field("見せ方", selectInput(props.look, LINEUP_LOOKS, v => { props.look = v; })),
+            field("1人ずつの間隔ms", numberInput(props.staggerMs, 0, 2000, v => { props.staggerMs = v; }, 50)),
+            row(
+              field("名前表示", checkInput(props.showName, v => { props.showName = v; })),
+              field("スタイル表示", checkInput(props.showStyle, v => { props.showStyle = v; }))
+            ),
+            field("プレイヤー名表示", checkInput(props.showPlayer, v => { props.showPlayer = v; }))
+          );
+        }
       }
-      if (part.type === "cast" || part.type === "block") {
+      if (part.type === "cast" || (part.type === "block" && props.kind === "assign-reveal")) {
         box.append(field("キャスト枠", selectInput(
           String(props.slot),
           [
@@ -221,7 +231,7 @@ export function createPropsPanel({ fields, embed, commit, isCustom, currentFrame
           v => { props.slot = v === PC_SLOT ? PC_SLOT : Number(v); }
         )));
       }
-      if (part.type === "block") {
+      if (part.type === "block" && props.kind === "assign-reveal") {
         box.append(
           field("検索している時間ms", numberInput(props.searchMs, 0, 5000, v => { props.searchMs = v; }, 100)),
           field("スタイルカード", checkInput(props.showStyleCards, v => { props.showStyleCards = v; })),
@@ -321,7 +331,7 @@ export function createPropsPanel({ fields, embed, commit, isCustom, currentFrame
         field("影の色", colorInput(props.shadowColor, v => { props.shadowColor = v; }))
       );
       if (isText(part)) box.append(field("文字の発光（text-shadow）", numberInput(props.glow, 0, 40, v => { props.glow = v; })));
-      if (isText(part) || part.type === "cast") {
+      if (isText(part) || part.type === "cast" || part.type === "block") {
         box.append(field("変数が空なら非表示", checkInput(props.hideIfEmpty, v => { props.hideIfEmpty = v; })));
       }
     },
@@ -391,7 +401,8 @@ export function createPropsPanel({ fields, embed, commit, isCustom, currentFrame
       return;
     }
     const heading = element("p", "act-editor__part-name");
-    heading.append(element("b", "", PART_TYPES[part.type].label), document.createTextNode(` ${part.id}`));
+    const label = part.type === "block" ? BLOCK_KINDS.find(([kind]) => kind === part.props.kind)?.[1] : PART_TYPES[part.type].label;
+    heading.append(element("b", "", label), document.createTextNode(` ${part.id}`));
     box.append(heading);
     for (const definition of PART_CATEGORIES) {
       if (definition.applies && !definition.applies(part)) continue;

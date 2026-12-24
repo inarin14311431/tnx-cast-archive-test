@@ -42,18 +42,19 @@ import {
   validateState,
   withSectionMode,
   BLOCK_KINDS,
+  lineupCasts,
   handoutValues,
   partPhase
-} from "./act-layout-core.js?v=e5d2441f";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=aca8fac3";
+} from "./act-layout-core.js?v=690e95b2";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=676d9c3a";
 import { SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
-import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=7b813b9e";
+import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=946d0598";
 import { supabase } from "./supabase-client.js";
-import { TEMPLATES } from "./act-layout-templates.js?v=a167c675";
-import { animationLength } from "./act-showcase-custom.js?v=98747397";
-import { createCastAssignment } from "./act-editor-casts.js?v=50bf0d32";
-import { createFields, element } from "./act-editor-fields.js?v=0166f6d8";
-import { DECORATION_LABELS, createPropsPanel } from "./act-editor-props.js?v=0878d872";
+import { TEMPLATES } from "./act-layout-templates.js?v=1ff409b7";
+import { animationLength } from "./act-showcase-custom.js?v=a90ae1c2";
+import { createCastAssignment } from "./act-editor-casts.js?v=23eaf62d";
+import { createFields, element } from "./act-editor-fields.js?v=6f2d1c06";
+import { DECORATION_LABELS, createPropsPanel } from "./act-editor-props.js?v=746dcb4d";
 import { uploadManualImage, validateManualImage } from "./showcase-manual-image.js?v=775d7987";
 
 const STORAGE_KEY = "tnx-act-layout-editor-v1";
@@ -220,12 +221,14 @@ function renderPalette() {
     const check = canAddPart(layout(), type);
     // the blocks are listed apart from the plain parts
     if (type === "block") paletteBox.append(element("p", "act-editor__palette-head", "演出ブロック"));
-    const button = element("button", "", `＋ ${type === "block" ? BLOCK_KINDS[0][1] : PART_TYPES[type].label}`);
-    button.type = "button";
-    button.disabled = !isCustom() || !check.ok;
-    button.title = !isCustom() ? "カスタムモードで追加できます" : check.reason;
-    button.addEventListener("click", () => addPart(type));
-    paletteBox.append(button);
+    for (const [kind, label] of type === "block" ? BLOCK_KINDS : [[undefined, PART_TYPES[type].label]]) {
+      const button = element("button", "", `＋ ${label}`);
+      button.type = "button";
+      button.disabled = !isCustom() || !check.ok;
+      button.title = !isCustom() ? "カスタムモードで追加できます" : check.reason;
+      button.addEventListener("click", () => addPart(type, kind));
+      paletteBox.append(button);
+    }
   }
   const note = $("act-limit-note");
   note.replaceChildren();
@@ -244,9 +247,12 @@ function renderPalette() {
 
 function layerLabel(part) {
   const step = part.phase === 2 ? "〔2段目〕" : "";
-  const base = `${step}${PART_TYPES[part.type].label}`;
+  const kindLabel = part.type === "block" && BLOCK_KINDS.find(([kind]) => kind === part.props.kind)?.[1];
+  const base = `${step}${kindLabel || PART_TYPES[part.type].label}`;
   let detail = "";
-  if (part.type === "cast" || part.type === "block") {
+  if (part.type === "block" && part.props.kind === "cast-lineup") {
+    detail = `${lineupCasts(context()).length}人`;
+  } else if (part.type === "cast" || part.type === "block") {
     const cast = context().casts[part.props.slot - 1];
     detail = part.props.slot === PC_SLOT
       ? "今のPC"
@@ -380,7 +386,7 @@ async function uploadImagePart(part, file) {
 
 // ---- Part operations ---------------------------------------------------------
 
-function addPart(type) {
+function addPart(type, kind) {
   if (!isCustom()) return;
   const check = canAddPart(layout(), type);
   if (!check.ok) {
@@ -389,9 +395,11 @@ function addPart(type) {
   }
   pushHistory();
   const offset = 80 + parts().length * 24;
-  const part = createPart(type, { x: offset, y: offset });
+  const part = createPart(type, { x: offset, y: offset, props: kind ? { kind } : {} });
+  // the list of casts is a wide band
+  if (kind === "cast-lineup") Object.assign(part, { x: 60, y: 200, w: 1160, h: 440 });
   // "the current PC" only exists in the handout-assign frame
-  if (type === "block" && currentFrame !== "handout-assign") part.props.slot = 1;
+  if (kind === "assign-reveal" && currentFrame !== "handout-assign") part.props.slot = 1;
   if (type === "cast") {
     const used = new Set(parts().filter(item => item.type === "cast").map(item => item.props.slot));
     const free = [1, 2, 3, 4, 5, 6].find(slot => !used.has(slot));
