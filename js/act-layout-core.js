@@ -11,6 +11,8 @@
 
 import { CUSTOM_PATTERN, SCENE_FRAMES, SCENE_PATTERNS } from "./act-showcase-scenes.js?v=a4f64116";
 import { castNumberFromSlot } from "./showcase-cast-number.js?v=944a948e";
+import { handoutProse, parsePackedFields } from "./act-showcase-handout-fields.js?v=c3c45f7d";
+import { roleForCast } from "./act-showcase-visual-caption.js?v=47f6e034";
 
 export const LAYOUT_VERSION = 1;
 export const CANVAS_WIDTH = 1280;
@@ -371,8 +373,23 @@ export const PART_TYPES = Object.freeze({
       kind: "neon-frame", color: themeColor("pink"), opacity: 0.85,
       loop: "none", loopDurationMs: 4000
     })
+  },
+  // A ready-made piece of a scene: props.kind says which (BLOCK_KINDS). It draws itself to fit its own box.
+  block: {
+    label: "演出ブロック",
+    min: [320, 320],
+    size: [480, 600],
+    defaults: () => ({
+      kind: "assign-reveal", slot: PC_SLOT, accentColor: themeColor("gold"), searchMs: 1000,
+      showStyleCards: true, showPlayer: false
+    })
   }
 });
+
+export const BLOCK_KINDS = Object.freeze([["assign-reveal", "割り当て公開"]]);
+
+// The steps of the assign-reveal block, in ms (searching → match found → name → the style cards turn).
+export const ASSIGN_TIMING = Object.freeze({ found: 600, cardsAfter: 700, cardGap: 250, cardTurn: 600 });
 
 export const PART_TYPE_NAMES = Object.freeze(Object.keys(PART_TYPES));
 
@@ -529,7 +546,8 @@ const COMMON_VARIABLES = Object.freeze([
 export const FRAME_VARIABLES = Object.freeze(Object.fromEntries(SCENE_FRAMES.map(frame => {
   const own = {
     trailer: ["{{act.trailerTitle}}", "{{act.trailer}}"],
-    "handout-assign": ["number", ...CAST_KEYS, "handout"].map(key => `{{pc.${key}}}`)
+    "handout-assign": ["number", ...CAST_KEYS, "handout", "role", "handoutTitle", "handoutText", "recommendStyle", "connection", "suit", "ps"]
+      .map(key => `{{pc.${key}}}`)
   }[frame] || [];
   return [frame, Object.freeze([...COMMON_VARIABLES, ...own])];
 })));
@@ -601,9 +619,41 @@ export function createVariableContext(model, { frame, pcIndex } = {}) {
     pc: cast ? {
       ...slots[pcIndex],
       number: String(castNumberFromSlot(cast.slot, pcIndex)),
-      handout: textValue(cast.handout?.body, 20000).trim()
+      role: textValue(roleForCast(cast), 200),
+      ...handoutValues(cast.handout)
     } : null
   };
+}
+
+// The handout as the {{pc.*}} variables: the whole text, the text without its field lines, and the fields written in it.
+export function handoutValues(handout) {
+  const body = textValue(handout?.body, 20000).trim();
+  const fields = new Map();
+  for (const line of body.split(/\r?\n/)) {
+    for (const field of parsePackedFields(line)) if (!fields.has(field.key)) fields.set(field.key, field.value);
+  }
+  return {
+    handout: body,
+    handoutTitle: textValue(handout?.title, 500).trim(),
+    handoutText: handoutProse(body),
+    recommendStyle: fields.get("style") || "",
+    connection: fields.get("connection") || "",
+    suit: fields.get("suit") || "",
+    ps: fields.get("ps") || ""
+  };
+}
+
+// Whether a part waits for the button (the second step of the handout-assign frame).
+export const partPhase = part => (part.phase === 2 ? 2 : 1);
+
+// How long a block's own animation takes, from the end of its entrance delay.
+export function blockDurationMs(part, context) {
+  if (part.type !== "block") return 0;
+  const cards = part.props.showStyleCards
+    ? String(castForSlot(part.props.slot, context)?.style || "").split(" / ").filter(Boolean).length
+    : 0;
+  const reveal = part.props.searchMs + ASSIGN_TIMING.found;
+  return cards ? reveal + ASSIGN_TIMING.cardsAfter + (cards - 1) * ASSIGN_TIMING.cardGap + ASSIGN_TIMING.cardTurn : reveal;
 }
 
 // The cast a cast part shows: CAST1..6, or the current PC ("pc").
@@ -614,7 +664,7 @@ export function castForSlot(slot, context) {
 // Whether a part has nothing to show in this context (an unassigned cast
 // slot, or text whose variables resolved empty).
 export function partIsEmpty(part, context) {
-  if (part.type === "cast") return !castForSlot(part.props.slot, context);
+  if (part.type === "cast" || part.type === "block") return !castForSlot(part.props.slot, context);
   if (["title", "text", "badge", "quote"].includes(part.type)) {
     if (resolveVars(part.props.text || "", context).empty) return true;
     if (part.type === "quote" && part.props.speaker) {
@@ -692,6 +742,18 @@ function normalizeProps(type, rawProps) {
   if (type === "shape") {
     props.shape = enumValue(raw.shape, shapeKindValues, defaults.shape);
   }
+  if (type === "block") {
+    // an unknown block (from a newer version) must not be drawn as another one: the frame falls back to pattern A
+    if (raw.kind !== undefined && !BLOCK_KINDS.some(([kind]) => kind === raw.kind)) throw new Error(`未知の演出ブロック: ${raw.kind}`);
+    props.kind = raw.kind || defaults.kind;
+    props.slot = raw.slot === undefined || raw.slot === PC_SLOT
+      ? PC_SLOT
+      : Math.round(clampNumber(raw.slot, 1, MAX_CAST_SLOTS));
+    props.accentColor = normalizeColor(raw.accentColor, defaults.accentColor);
+    props.searchMs = clampNumber(raw.searchMs ?? defaults.searchMs, 0, 5000);
+    props.showStyleCards = raw.showStyleCards !== false;
+    props.showPlayer = raw.showPlayer === true;
+  }
   if (type === "quote") props.speaker = textValue(raw.speaker ?? defaults.speaker, 500);
   if (type === "effect") {
     props.kind = enumValue(raw.kind, effectKindValues, defaults.kind);
@@ -739,7 +801,8 @@ export function normalizePart(raw, index) {
       durationMs: clampNumber(animation.durationMs ?? 600, 0, 5000),
       easing: enumValue(animation.easing, ANIMATION_EASINGS, "ease-out")
     },
-    motion: normalizePartMotion(raw.motion)
+    motion: normalizePartMotion(raw.motion),
+    ...(raw.phase === 2 ? { phase: 2 } : {})
   };
 }
 
@@ -798,6 +861,8 @@ export function normalizeLayout(rawLayout, frame, { allowImage = true } = {}) {
     throw new Error(`${frame}: cast上限${MAX_CAST_PARTS}を超えています`);
   }
   const seen = new Set();
+  // only the handout-assign frame has a second step
+  if (frame !== "handout-assign") for (const part of parts) delete part.phase;
   for (const part of parts) {
     if (seen.has(part.id)) part.id = newPartId();
     seen.add(part.id);

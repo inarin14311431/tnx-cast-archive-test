@@ -23,11 +23,13 @@ import {
   normalizePortraitUrl,
   partFilter,
   partIsEmpty,
+  partPhase,
   partTransform,
   resolveVars,
   splitCharacters,
   typingMs
-} from "./act-layout-core.js?v=138d70ee";
+} from "./act-layout-core.js?v=e5d2441f";
+import { fillBlock, playBlock } from "./act-layout-blocks.js?v=f5f88ac2";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);
@@ -223,6 +225,10 @@ function fillPart(doc, node, part, context, mode) {
     fill.style.background = cssColor(props.color);
     node.style.opacity = String(props.opacity);
     node.append(fill);
+    return;
+  }
+  if (part.type === "block") {
+    fillBlock(doc, node, part, context);
     return;
   }
   if (part.type === "effect") {
@@ -474,12 +480,13 @@ function staggerText(node, { delayMs, charMs, kind }) {
   return animations;
 }
 
-export function playLayoutPreview(stage, layout, context, { reducedMotion = false } = {}) {
+// phase: 1 plays everything but the parts that wait for the button (they are hidden), 2 plays those; without it all play.
+export function playLayoutPreview(stage, layout, context, { reducedMotion = false, phase } = {}) {
   const animations = [];
   const camera = normalizeCamera(layout.canvas.camera);
   const world = stage.querySelector(".act-canvas__world");
   const framing = cameraKeyframes(camera);
-  if (world && framing.length) {
+  if (phase !== 2 && world && framing.length) {
     if (cameraIsStill(camera)) {
       // a fixed framing is composition, not movement: applied with reduced motion too
       world.style.transform = framing[0].transform;
@@ -492,7 +499,7 @@ export function playLayoutPreview(stage, layout, context, { reducedMotion = fals
       }));
     }
   }
-  if (!reducedMotion) {
+  if (!reducedMotion && phase !== 2) {
     const transition = normalizeTransition(layout.canvas.transition);
     const overlay = stage.querySelector(".act-canvas__transition");
     if (overlay && transition.kind !== "none" && typeof overlay.animate === "function") {
@@ -511,6 +518,12 @@ export function playLayoutPreview(stage, layout, context, { reducedMotion = fals
     if (partIsEmpty(part, context) && part.props.hideIfEmpty) continue;
     const node = stage.querySelector(`[data-part-id="${CSS.escape(part.id)}"]`);
     if (!node || typeof node.animate !== "function") continue;
+    if (phase && partPhase(part) !== phase) {
+      if (phase === 1) node.style.visibility = "hidden";
+      continue;
+    }
+    node.style.visibility = "";
+    if (part.type === "block") playBlock(node, part, { delayMs: part.animation.delayMs, reducedMotion });
     if (!reducedMotion) {
       const textAnim = effectiveTextAnim(part);
       if (textAnim === "typewriter") {

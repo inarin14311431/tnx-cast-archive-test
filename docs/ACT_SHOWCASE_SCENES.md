@@ -407,7 +407,7 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
   `{ kind: "image", imageUrl, blur, overlay, value }`(`imageUrl` は http(s) のみ、`blur` 0〜40、`overlay` は暗転の不透明度0〜1、
   `value` は画像の下地の色)。背景画像は `image` パーツと同じ「入力したURL」なので、`allowImage: false`(公開再生・生成画面・
   JSON受け渡し)ではレイアウトごと使えない。単体エディタでのみ使え、埋め込みエディタでは選べない。
-- パーツは9種(`title` `text` `cast` `image` `decoration` `badge` `quote` `shape` `effect`)。上限は合計10・キャスト6のまま
+- パーツは10種(`title` `text` `cast` `image` `decoration` `badge` `quote` `shape` `effect` `block`)。上限は合計10・キャスト6のまま
   (`shape` も10に含む)。`shape` は `props.shape`(`triangle` `parallelogram` `arrow` `star` `hexagon`)を clip-path で描く図形で、
   `color` / `opacity` を持つ。
 - 全パーツ共通の `props`: `clip`(`none` `diagonal` `circle` `hexagon` `corner-cut` `fade-bottom` `fade-right`。
@@ -442,6 +442,14 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
 - 上の動きはすべて `prefers-reduced-motion` では再生しない(文字は全文を最初から出す)。
   欠けた `camera` / `transition` / `motion` / `textAnim` は既定値になる(旧JSONはそのまま読める)。
 - キャスト枠の `slot`: 1〜6(出演順)、または `"pc"`(handout-assign の「今のPC」。他の枠では空)。
+- 演出ブロック `block`: `props.kind` で中身を決める。今は `assign-reveal`(SEARCHING → MATCH FOUND → 肖像と名前 →
+  スタイルカードがめくれる)だけ。`slot`(既定 `"pc"`)、`accentColor`、`searchMs`(0〜5000)、`showStyleCards`、`showPlayer`。
+  自分の枠の大きさに合わせて描く(`js/act-layout-blocks.js`)。上限10には数え、キャスト6には数えない。未知の `kind` は
+  レイアウトごと使えない。
+- 2段目 `part.phase: 2`(省略は1段目。`handout-assign` だけ、他の枠では捨てる): 2段目のパーツは `ASSIGN // PCn`
+  ボタンの後に現れ、遅延は押した時点から数える。2段目に出すものがない PC では、ボタンを出さない。
+- ひな形は `js/act-layout-templates.js`(今は `handout-assign` の A風・B風)。
+- 古い版は `block` を含むレイアウトを読めず、その枠は `a` になる。`phase` は無視し、追加した `{{pc.*}}` は書いたまま出る。
 - 変数(`FRAME_VARIABLES`)。値は `createVariableContext(model, { frame, pcIndex })` がアクト紹介の model から作る。
   その枠で使えない変数と未知の変数は、書いたまま残す。置換結果は `textContent` で使う(HTMLにしない)。
 
@@ -449,13 +457,14 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
 |---|---|
 | 全枠 | `{{act.title}}` `{{act.ruler}}` `{{act.writer}}` `{{castN.name\|title\|player\|style}}`(N = 1〜6、出演順) |
 | `trailer` | `{{act.trailerTitle}}` `{{act.trailer}}` |
-| `handout-assign` | `{{pc.number}}` `{{pc.name}}` `{{pc.title}}` `{{pc.player}}` `{{pc.style}}` `{{pc.handout}}`(PC1人分のひな形を全PCに使う) |
+| `handout-assign` | `{{pc.number}}` `{{pc.name}}` `{{pc.title}}` `{{pc.player}}` `{{pc.style}}` `{{pc.handout}}` `{{pc.role}}` `{{pc.handoutTitle}}` `{{pc.handoutText}}`(項目の行を除いた本文) `{{pc.recommendStyle}}` `{{pc.connection}}` `{{pc.suit}}` `{{pc.ps}}`(PC1人分のひな形を全PCに使う) |
 
 ### 8.1 再生
 
 - 1280×720 の1枚を、置き場所に合わせて縮小する。パーツの CSS は `act-showcase-patterns.css` の `act-showcase-pattern-custom.css` の区画(エディタと共用)。
   テーマの色は `.act-custom` で `--act-*` に対応させる。長い本文は、そのパーツの中でスクロールする。
-- 導入の5枠: ボタンと進捗は A と同じ。`loading` は自動で次へ進む。`handout-assign` は PC ごとに1画面。
+- 導入の5枠: ボタンと進捗は A と同じ。`loading` は自動で次へ進む。`handout-assign` は PC ごとに1画面(2段目があれば、
+  間に `ASSIGN // PCn` を挟む)。
 - `finale`: ヒーローだけを置き換える。下のキャストボードは A のまま(root の印も `a`)。
 - 使えないレイアウト、モジュールの読み込み失敗は、その枠を `a` にする。
 
