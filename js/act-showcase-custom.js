@@ -4,8 +4,8 @@
 import {
   CANVAS_HEIGHT, CANVAS_WIDTH, cameraIsStill, createVariableContext, normalizeCamera,
   blockDurationMs, normalizeTransition, partIsEmpty, partPhase, resolveCustomScene, textAnimDurationMs
-} from "./act-layout-core.js?v=e5d2441f";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=aca8fac3";
+} from "./act-layout-core.js?v=690e95b2";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=676d9c3a";
 import { CUSTOM_PATTERN, DEFAULT_SCENE_PATTERN, SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
 import { getImageObjectPosition, getImageScale, getImageTransformOrigin } from "./image-focus.js?v=d32e5230";
 

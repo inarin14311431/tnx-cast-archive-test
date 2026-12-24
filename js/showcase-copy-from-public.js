@@ -17,7 +17,7 @@ import {
 import {
   restoreBasicFields, fillCastNumber, fillManualIdentity, fillRoleAndHandout, fillTagline, clearSelections, findSelectedRow,
   findRowByIndex, selectedRowCount, setControl, waitFor
-} from "./showcase-edit-restore.js?v=eff92f6f";
+} from "./showcase-edit-restore.js?v=8c681ca7";
 
 const GENERIC_SUBTITLE = "CAST SHOWCASE";
 const PUBLISH_CONTROLS = "[data-publish-mode], #publish-button, #history-button";

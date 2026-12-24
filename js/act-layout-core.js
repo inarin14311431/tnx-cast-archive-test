@@ -379,14 +379,30 @@ export const PART_TYPES = Object.freeze({
     label: "演出ブロック",
     min: [320, 320],
     size: [480, 600],
-    defaults: () => ({
-      kind: "assign-reveal", slot: PC_SLOT, accentColor: themeColor("gold"), searchMs: 1000,
-      showStyleCards: true, showPlayer: false
-    })
+    // each kind has its own props
+    defaults: kind => (kind === "cast-lineup"
+      ? { kind, look: "card", accentColor: themeColor("gold"), showName: true, showStyle: true, showPlayer: false, staggerMs: 200 }
+      : { kind: "assign-reveal", slot: PC_SLOT, accentColor: themeColor("gold"), searchMs: 1000, showStyleCards: true, showPlayer: false })
   }
 });
 
-export const BLOCK_KINDS = Object.freeze([["assign-reveal", "割り当て公開"]]);
+export const BLOCK_KINDS = Object.freeze([["assign-reveal", "割り当て公開"], ["cast-lineup", "キャスト一覧"]]);
+export const LINEUP_LOOKS = Object.freeze([["card", "カード"], ["circle", "丸い肖像"]]);
+export const LINEUP_ENTER_MS = 500;
+
+// The casts a cast-lineup block shows: the assigned ones of CAST1..6, in order.
+export const lineupCasts = context => (context?.casts || []).filter(Boolean);
+
+// The number of columns that gives each of `count` portraits (about 3:4) the most room in a w x h box.
+export function lineupColumns(count, w, h) {
+  let best = 1;
+  let room = 0;
+  for (let columns = 1; columns <= count; columns += 1) {
+    const size = Math.min(w / columns, (h / Math.ceil(count / columns)) * 0.75);
+    if (size >= room) [best, room] = [columns, size];
+  }
+  return best;
+}
 
 // The steps of the assign-reveal block, in ms (searching → match found → name → the style cards turn).
 export const ASSIGN_TIMING = Object.freeze({ found: 600, cardsAfter: 700, cardGap: 250, cardTurn: 600 });
@@ -474,7 +490,7 @@ export function createPart(type, { x = 80, y = 80, props = {}, animation = {}, m
     h: definition.size[1],
     z: 0,
     visible: true,
-    props: { ...commonProps(), ...definition.defaults(), ...props },
+    props: { ...commonProps(), ...definition.defaults(props.kind), ...props },
     animation: { kind: "fade", delayMs: 0, durationMs: 600, easing: "ease-out", ...animation },
     motion: { ...defaultPartMotion(), ...motion }
   };
@@ -649,6 +665,10 @@ export const partPhase = part => (part.phase === 2 ? 2 : 1);
 // How long a block's own animation takes, from the end of its entrance delay.
 export function blockDurationMs(part, context) {
   if (part.type !== "block") return 0;
+  if (part.props.kind === "cast-lineup") {
+    const count = lineupCasts(context).length;
+    return count ? (count - 1) * part.props.staggerMs + LINEUP_ENTER_MS : 0;
+  }
   const cards = part.props.showStyleCards
     ? String(castForSlot(part.props.slot, context)?.style || "").split(" / ").filter(Boolean).length
     : 0;
@@ -664,6 +684,7 @@ export function castForSlot(slot, context) {
 // Whether a part has nothing to show in this context (an unassigned cast
 // slot, or text whose variables resolved empty).
 export function partIsEmpty(part, context) {
+  if (part.type === "block" && part.props.kind === "cast-lineup") return !lineupCasts(context).length;
   if (part.type === "cast" || part.type === "block") return !castForSlot(part.props.slot, context);
   if (["title", "text", "badge", "quote"].includes(part.type)) {
     if (resolveVars(part.props.text || "", context).empty) return true;
@@ -678,7 +699,7 @@ export function partIsEmpty(part, context) {
 
 function normalizeProps(type, rawProps) {
   const definition = PART_TYPES[type];
-  const defaults = { ...commonProps(), ...definition.defaults() };
+  const defaults = { ...commonProps(), ...definition.defaults(rawProps?.kind) };
   const raw = rawProps && typeof rawProps === "object" && !Array.isArray(rawProps) ? rawProps : {};
   const props = { ...defaults };
 
@@ -745,14 +766,22 @@ function normalizeProps(type, rawProps) {
   if (type === "block") {
     // an unknown block (from a newer version) must not be drawn as another one: the frame falls back to pattern A
     if (raw.kind !== undefined && !BLOCK_KINDS.some(([kind]) => kind === raw.kind)) throw new Error(`未知の演出ブロック: ${raw.kind}`);
-    props.kind = raw.kind || defaults.kind;
+    props.kind = defaults.kind;
+    props.accentColor = normalizeColor(raw.accentColor, defaults.accentColor);
+    props.showPlayer = raw.showPlayer === true;
+  }
+  if (type === "block" && props.kind === "cast-lineup") {
+    props.look = enumValue(raw.look, LINEUP_LOOKS.map(([look]) => look), defaults.look);
+    props.showName = raw.showName !== false;
+    props.showStyle = raw.showStyle !== false;
+    props.staggerMs = clampNumber(raw.staggerMs ?? defaults.staggerMs, 0, 2000);
+  }
+  if (type === "block" && props.kind === "assign-reveal") {
     props.slot = raw.slot === undefined || raw.slot === PC_SLOT
       ? PC_SLOT
       : Math.round(clampNumber(raw.slot, 1, MAX_CAST_SLOTS));
-    props.accentColor = normalizeColor(raw.accentColor, defaults.accentColor);
     props.searchMs = clampNumber(raw.searchMs ?? defaults.searchMs, 0, 5000);
     props.showStyleCards = raw.showStyleCards !== false;
-    props.showPlayer = raw.showPlayer === true;
   }
   if (type === "quote") props.speaker = textValue(raw.speaker ?? defaults.speaker, 500);
   if (type === "effect") {
