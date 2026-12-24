@@ -142,7 +142,7 @@ test("the cast list shows as many casts as the act has, inside its box", async (
   }
 });
 
-for (const id of ["a", "b"]) {
+for (const id of ["a", "b", "c"]) {
   test(`the ${id} templates of every frame play through to the finale`, async ({ page }) => {
     test.setTimeout(120_000);
     const errors = [];
@@ -151,7 +151,7 @@ for (const id of ["a", "b"]) {
     await open(page, data({ customScenes: layouts }));
     const advance = page.locator(".neotokyo-sequence__advance");
     if (id === "b") await expect(screen(page, "loading").locator(".act-boot__line").first()).toContainText("handshake ... ok");
-    else await expect(screen(page, "loading")).toContainText("ACT FILE ACCESS");
+    else await expect(screen(page, "loading")).toContainText(id === "a" ? "ACT FILE ACCESS" : "TOKYO N◎VA");
     await expect(screen(page, "title")).toContainText(showcaseData.actName, { timeout: 20_000 });
     await advance.click();
     await expect(screen(page, "trailer").locator(".act-part").first()).toBeVisible();
