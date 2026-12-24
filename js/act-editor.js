@@ -40,15 +40,20 @@ import {
   serializeSceneFile,
   serializeState,
   validateState,
-  withSectionMode
-} from "./act-layout-core.js?v=138d70ee";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=e09f7904";
+  withSectionMode,
+  BLOCK_KINDS,
+  handoutValues,
+  partPhase
+} from "./act-layout-core.js?v=e5d2441f";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=aca8fac3";
 import { SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
-import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=945a042d";
+import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=7b813b9e";
 import { supabase } from "./supabase-client.js";
-import { createCastAssignment } from "./act-editor-casts.js?v=2cd435cc";
-import { createFields, element } from "./act-editor-fields.js?v=e7ea0f94";
-import { DECORATION_LABELS, createPropsPanel } from "./act-editor-props.js?v=25bd030d";
+import { TEMPLATES } from "./act-layout-templates.js?v=a167c675";
+import { animationLength } from "./act-showcase-custom.js?v=98747397";
+import { createCastAssignment } from "./act-editor-casts.js?v=50bf0d32";
+import { createFields, element } from "./act-editor-fields.js?v=0166f6d8";
+import { DECORATION_LABELS, createPropsPanel } from "./act-editor-props.js?v=0878d872";
 import { uploadManualImage, validateManualImage } from "./showcase-manual-image.js?v=775d7987";
 
 const STORAGE_KEY = "tnx-act-layout-editor-v1";
@@ -96,9 +101,18 @@ const section = () => state.sections.find(item => item.key === currentFrame);
 const layout = () => section().layout;
 const parts = () => layout().parts;
 const selectedPart = () => parts().find(part => part.id === selectedId) || null;
-const context = () => (embedModel
-  ? createVariableContext(embedModel, { frame: currentFrame, pcIndex: currentFrame === "handout-assign" ? 0 : undefined })
-  : { act: state.act, casts: state.casts });
+// The standalone editor has no act: the handout-assign frame previews CAST1 as PC1 with a sample handout.
+const SAMPLE_HANDOUT = {
+  title: "サンプル用ハンドアウト",
+  body: "コネ：サンプル　推奨スート：理性\nあなたのもとに、古い知人から依頼が届いた。\nPS：依頼人を守る"
+};
+const context = () => {
+  if (embedModel) return createVariableContext(embedModel, { frame: currentFrame, pcIndex: currentFrame === "handout-assign" ? 0 : undefined });
+  const pc = currentFrame === "handout-assign" && state.casts[0]
+    ? { ...state.casts[0], number: "1", role: "", ...handoutValues(SAMPLE_HANDOUT) }
+    : null;
+  return { act: state.act, casts: state.casts, pc };
+};
 const isCustom = () => section().mode === "custom";
 
 function autosave() {
@@ -204,7 +218,9 @@ function renderPalette() {
   // Custom scenes show cast portraits only: no image part with a typed URL.
   for (const type of PART_TYPE_NAMES.filter(name => !(EMBED && name === "image"))) {
     const check = canAddPart(layout(), type);
-    const button = element("button", "", `＋ ${PART_TYPES[type].label}`);
+    // the blocks are listed apart from the plain parts
+    if (type === "block") paletteBox.append(element("p", "act-editor__palette-head", "演出ブロック"));
+    const button = element("button", "", `＋ ${type === "block" ? BLOCK_KINDS[0][1] : PART_TYPES[type].label}`);
     button.type = "button";
     button.disabled = !isCustom() || !check.ok;
     button.title = !isCustom() ? "カスタムモードで追加できます" : check.reason;
@@ -227,9 +243,10 @@ function renderPalette() {
 }
 
 function layerLabel(part) {
-  const base = PART_TYPES[part.type].label;
+  const step = part.phase === 2 ? "〔2段目〕" : "";
+  const base = `${step}${PART_TYPES[part.type].label}`;
   let detail = "";
-  if (part.type === "cast") {
+  if (part.type === "cast" || part.type === "block") {
     const cast = context().casts[part.props.slot - 1];
     detail = part.props.slot === PC_SLOT
       ? "今のPC"
@@ -314,6 +331,14 @@ function renderStage() {
   outer.hidden = false;
   placeholder.hidden = true;
   renderLayout(stage, layout(), context(), { mode: "edit", selectedId });
+  // the step shown while editing (handout-assign only)
+  const view = currentFrame === "handout-assign" ? Number($("act-phase-view").value) : 0;
+  if (view) {
+    for (const part of parts()) {
+      const node = partPhase(part) !== view && stage.querySelector(`[data-part-id="${CSS.escape(part.id)}"]`);
+      if (node) node.style.display = "none";
+    }
+  }
   fitStage();
 }
 
@@ -365,6 +390,8 @@ function addPart(type) {
   pushHistory();
   const offset = 80 + parts().length * 24;
   const part = createPart(type, { x: offset, y: offset });
+  // "the current PC" only exists in the handout-assign frame
+  if (type === "block" && currentFrame !== "handout-assign") part.props.slot = 1;
   if (type === "cast") {
     const used = new Set(parts().filter(item => item.type === "cast").map(item => item.props.slot));
     const free = [1, 2, 3, 4, 5, 6].find(slot => !used.has(slot));
@@ -513,7 +540,12 @@ document.addEventListener("keydown", event => {
 const fields = createFields({
   commit,
   palette,
-  variables: () => (EMBED ? FRAME_VARIABLES[currentFrame] : VARIABLES),
+  variables: () => {
+    if (EMBED) return FRAME_VARIABLES[currentFrame];
+    return currentFrame === "handout-assign"
+      ? [...VARIABLES, ...FRAME_VARIABLES[currentFrame].filter(name => name.startsWith("{{pc."))]
+      : VARIABLES;
+  },
   context: () => context()
 });
 const castAssignment = createCastAssignment({ casts: () => state.casts, commit, fields });
@@ -539,7 +571,18 @@ function playPreview() {
   renderLayout(stage, layout(), context(), { mode: "preview" });
   fitStage();
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  playLayoutPreview(stage, layout(), context(), { reducedMotion });
+  const current = layout();
+  const values = context();
+  if (current.parts.some(part => part.visible && partPhase(part) === 2)) {
+    // the button of the showcase is replaced by a short wait
+    playLayoutPreview(stage, current, values, { reducedMotion, phase: 1 });
+    const world = stage.firstElementChild;
+    setTimeout(() => {
+      if (stage.firstElementChild === world) playLayoutPreview(stage, current, values, { reducedMotion, phase: 2 });
+    }, animationLength(current, values, 1) + 1200);
+  } else {
+    playLayoutPreview(stage, current, values, { reducedMotion });
+  }
   message(`プレビュー再生中（${SCENE_FRAME_LABELS[currentFrame] || currentFrame}）`);
 }
 
@@ -560,7 +603,21 @@ function importJsonText(text) {
 
 // ---- Render and wiring ---------------------------------------------------------
 
+function syncFrameTools() {
+  const handout = isCustom() && currentFrame === "handout-assign";
+  $("act-phase-view").closest("label").hidden = !handout;
+  const templates = isCustom() ? TEMPLATES[currentFrame] || [] : [];
+  const select = $("act-template");
+  select.hidden = !templates.length;
+  select.replaceChildren(...[["", "ひな形から始める…"], ...templates.map(item => [item.id, item.label])].map(([value, label]) => {
+    const option = element("option", "", label);
+    option.value = value;
+    return option;
+  }));
+}
+
 function render() {
+  syncFrameTools();
   renderTabs();
   renderPalette();
   renderStage();
@@ -573,6 +630,16 @@ function render() {
   autosave();
 }
 
+$("act-phase-view").addEventListener("change", renderStage);
+$("act-template").addEventListener("change", event => {
+  const template = (TEMPLATES[currentFrame] || []).find(item => item.id === event.target.value);
+  if (!template) return;
+  commit(() => {
+    section().layout = template.build();
+    selectedId = null;
+  });
+  message("ひな形を読み込みました。「戻す」で元に戻せます。");
+});
 $("act-undo").addEventListener("click", undo);
 $("act-redo").addEventListener("click", redo);
 $("act-play").addEventListener("click", playPreview);

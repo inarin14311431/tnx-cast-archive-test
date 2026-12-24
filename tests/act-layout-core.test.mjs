@@ -48,8 +48,10 @@ import {
   serializeState,
   themeColor,
   validateState,
-  withSectionMode
+  withSectionMode,
+  handoutValues
 } from "../js/act-layout-core.js";
+import { TEMPLATES } from "../js/act-layout-templates.js";
 import { normalizeSceneSelection, resolveSceneComposition } from "../js/act-showcase-scenes.js";
 
 // The palette the editor resolves from the --act-* CSS tokens.
@@ -775,4 +777,31 @@ test("a camera framing that is zoomed from start to end is still applied", () =>
   assert.equal(frames[0].transform, frames.at(-1).transform);
   assert.match(frames[0].transform, /scale\(1\.5\)/);
   assert.equal(cameraIsStill({ fromScale: 1.5, toScale: 1.5 }), true);
+});
+
+test("phase and block are kept on the handout-assign frame only, and an unknown block makes the layout unusable", () => {
+  const raw = { version: 1, parts: [{ id: "b", type: "block", phase: 2, props: {} }] };
+  const layout = normalizeLayout(raw, "handout-assign");
+  assert.equal(layout.parts[0].phase, 2);
+  assert.equal(layout.parts[0].props.kind, "assign-reveal");
+  assert.equal(layout.parts[0].props.slot, "pc");
+  assert.equal("phase" in normalizeLayout(raw, "title").parts[0], false);
+  assert.throws(() => normalizeLayout({ version: 1, parts: [{ type: "block", props: { kind: "later" } }] }, "title"), /未知の演出ブロック/);
+});
+
+test("handout values: fields are read and their lines are left out of the story text", () => {
+  const values = handoutValues({ title: "カブキ用ハンドアウト", body: "コネ：千早　推奨スート：理性\nある夜、依頼が届く。\n彼との関係：は秘密だ。\nPS：守れ" });
+  assert.equal(values.connection, "千早");
+  assert.equal(values.suit, "理性");
+  assert.equal(values.ps, "守れ");
+  assert.equal(values.handoutText, "ある夜、依頼が届く。\n彼との関係：は秘密だ。");
+  assert.match(values.handout, /^コネ/);
+  assert.equal(values.handoutTitle, "カブキ用ハンドアウト");
+});
+
+test("every template is a usable handout-assign layout with a second step", () => {
+  for (const template of TEMPLATES["handout-assign"]) {
+    const layout = normalizeLayout(JSON.parse(JSON.stringify(template.build())), "handout-assign", { allowImage: false });
+    assert.equal(layout.parts.filter(part => part.phase === 2 && part.type === "block").length, 1, template.id);
+  }
 });

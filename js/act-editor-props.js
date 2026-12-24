@@ -2,12 +2,12 @@
 // collapsible categories, and a tab for the scene (background, camera, entering transition).
 
 import {
-  ANIMATION_EASINGS, ANIMATION_KINDS, BACKGROUND_KINDS, BLEND_MODES, CANVAS_HEIGHT, CANVAS_WIDTH, CAST_PATTERNS,
+  ANIMATION_EASINGS, ANIMATION_KINDS, BACKGROUND_KINDS, BLEND_MODES, BLOCK_KINDS, CANVAS_HEIGHT, CANVAS_WIDTH, CAST_PATTERNS,
   CAST_PATTERN_SIZES, CLIP_STYLES, EFFECT_KINDS, FRAME_STYLES, IMAGE_SHAPES, LOOP_KINDS, MAX_CAST_SLOTS, MOTION_KINDS,
   PART_TYPES, PC_SLOT, SHAPE_KINDS, TEXT_ANIM_KINDS, TEXT_PART_TYPES, TRANSITION_KINDS, WRITING_MODES, clampNumber,
   createPart
-} from "./act-layout-core.js?v=138d70ee";
-import { element } from "./act-editor-fields.js?v=e7ea0f94";
+} from "./act-layout-core.js?v=e5d2441f";
+import { element } from "./act-editor-fields.js?v=0166f6d8";
 
 export const DECORATION_LABELS = [["bar", "バー"], ["line", "線"], ["frame", "枠"]];
 
@@ -183,6 +183,13 @@ export function createPropsPanel({ fields, embed, commit, isCustom, currentFrame
           field("高さ", numberInput(Math.round(part.h), min[1], CANVAS_HEIGHT, v => { part.h = v; }))
         )
       );
+      if (currentFrame() === "handout-assign") {
+        box.append(field("現れるタイミング", selectInput(
+          part.phase === 2 ? "2" : "1",
+          [["1", "1段目（最初から）"], ["2", "2段目（ASSIGNボタンの後）"]],
+          v => { if (v === "2") part.phase = 2; else delete part.phase; }
+        )));
+      }
       const ops = element("div", "act-editor__ops");
       for (const [label, handler] of operations) {
         const button = element("button", "", label);
@@ -196,7 +203,10 @@ export function createPropsPanel({ fields, embed, commit, isCustom, currentFrame
       const { props } = part;
       if ("text" in props) box.append(field("文字", variableArea(props.text, v => { props.text = v; })));
       if (part.type === "quote") box.append(field("話者（変数可）", variableArea(props.speaker, v => { props.speaker = v; })));
-      if (part.type === "cast") {
+      if (part.type === "block") {
+        box.append(field("ブロックの種類", selectInput(props.kind, BLOCK_KINDS, v => { props.kind = v; })));
+      }
+      if (part.type === "cast" || part.type === "block") {
         box.append(field("キャスト枠", selectInput(
           String(props.slot),
           [
@@ -205,11 +215,20 @@ export function createPropsPanel({ fields, embed, commit, isCustom, currentFrame
               const cast = casts()[index];
               return [String(slot), `CAST${slot}${cast ? `：${cast.name}` : "（未登録）"}`];
             }),
-            // only a part that already follows the current PC (imported JSON) offers it
-            ...(props.slot === PC_SLOT ? [[PC_SLOT, "今のPC"]] : [])
+            // "the current PC" exists in the handout-assign frame; elsewhere only a part that already has it offers it
+            ...(props.slot === PC_SLOT || (part.type === "block" && currentFrame() === "handout-assign") ? [[PC_SLOT, "今のPC"]] : [])
           ],
           v => { props.slot = v === PC_SLOT ? PC_SLOT : Number(v); }
         )));
+      }
+      if (part.type === "block") {
+        box.append(
+          field("検索している時間ms", numberInput(props.searchMs, 0, 5000, v => { props.searchMs = v; }, 100)),
+          field("スタイルカード", checkInput(props.showStyleCards, v => { props.showStyleCards = v; })),
+          field("プレイヤー名表示", checkInput(props.showPlayer, v => { props.showPlayer = v; }))
+        );
+      }
+      if (part.type === "cast") {
         box.append(field("枠パターン", selectInput(props.pattern, CAST_PATTERNS, v => {
           props.pattern = v;
           const size = CAST_PATTERN_SIZES[v];

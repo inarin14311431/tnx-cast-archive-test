@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { TEMPLATES } from "../../js/act-layout-templates.js";
 import { ACT_SLUG, installActShowcaseRoutes, showcaseData } from "./fixtures/act-showcase-data.js";
 
 // docs/ACT_SHOWCASE_SCENES.md §8: the "custom" pattern (a free layout per frame, showcase_data.customScenes) on all six
@@ -96,4 +97,26 @@ test("with reduced motion the whole text is there at once", async ({ page }) => 
   await open(page, data({ customScenes: { ...customScenes, title: layout([typed]) } }));
   await expect(screen(page, "title")).toContainText("全文を最初から出す", { timeout: 20_000 });
   await expect(screen(page, "title").locator(".act-text__rest")).toHaveCount(0);
+});
+
+test("parts of the second step wait for the ASSIGN button, on every PC", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const template = TEMPLATES["handout-assign"].find(item => item.id === "b").build();
+  await open(page, data({ scenes: { "handout-assign": "custom" }, customScenes: { "handout-assign": template } }));
+  const advance = page.locator(".neotokyo-sequence__advance");
+  const assign = screen(page, "handout-assign");
+  for (let guard = 0; guard < 4 && !(await assign.count()); guard += 1) await advance.click();
+  for (const [index, name] of ["夜明けのランナー", "鋼鉄の番犬", "境界線の観測者"].entries()) {
+    await expect(advance).toHaveText(`ASSIGN // PC${index + 1}`);
+    await expect(assign.locator(".act-assign")).toBeHidden();
+    await advance.click();
+    await expect(assign.locator(".act-assign__name")).toHaveText(name);
+    await expect(assign.locator(".act-assign")).toHaveAttribute("data-step", "assigned");
+    await expect(assign.locator(".act-assign__cards")).toHaveClass(/is-flipped/);
+    await expect(advance).toHaveText(index < 2 ? `NEXT // HANDOUT 0${index + 2}` : "NEXT // ACT SUMMARY");
+    await advance.click();
+  }
+  expect(errors).toEqual([]);
 });
