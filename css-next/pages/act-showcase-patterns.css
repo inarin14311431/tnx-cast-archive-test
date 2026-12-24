@@ -971,7 +971,39 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
   50% { transform: scale(1.04); opacity: calc(var(--act-loop-opacity, 1) * 0.82); }
 }
 
+.act-loop--sheen {
+  overflow: hidden;
+}
+
+.act-loop--sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 40%, color-mix(in srgb, var(--act-text) 35%, transparent) 50%, transparent 60%);
+  transform: translateX(-100%);
+  animation: act-loop-sheen var(--act-loop-duration, 4000ms) ease-in-out infinite;
+}
+
+@keyframes act-loop-sheen {
+  0% { transform: translateX(-100%); }
+  55%, 100% { transform: translateX(100%); }
+}
+
+/* the caret takes no width, so the lines do not move */
+.act-text--cursor .act-text__content:not(:has(.act-text__typed))::after,
+.act-text--cursor .act-text__content .act-text__typed::after {
+  content: "▌";
+  position: absolute;
+  animation: act-cursor-blink 0.9s steps(1) infinite;
+}
+
+@keyframes act-cursor-blink {
+  50% { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .act-loop--sheen::after,
+  .act-text--cursor .act-text__content::after,
   .act-loop--scan-flow::after,
   .act-loop--sparkle-drift,
   .act-loop--neon-flicker,
@@ -1205,6 +1237,45 @@ body:not(.showcase-neotokyo-intro-active) .neotokyo-finale-b:where([data-scene="
   margin: 0;
   font-size: clamp(13px, 9cqw, 32px);
   line-height: 1.3;
+}
+
+/* ---- Block: boot-log (lines typed in turn over a filling bar) ---- */
+
+.act-boot {
+  display: flex;
+  flex-direction: column;
+  gap: 3cqh;
+  width: 100%;
+  height: 100%;
+  font-family: ui-monospace, monospace;
+  font-size: clamp(11px, 4.4cqmin, 26px);
+}
+
+.act-boot__log {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.act-boot__line {
+  margin: 0 0 0.3em;
+  overflow-wrap: anywhere;
+}
+
+.act-boot__line::before {
+  content: "> ";
+}
+
+.act-boot__bar {
+  height: 10px;
+  border: 1px solid currentColor;
+}
+
+.act-boot__fill {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* ---- Playback on the showcase page: one 1280x720 canvas scaled into its box ---- */

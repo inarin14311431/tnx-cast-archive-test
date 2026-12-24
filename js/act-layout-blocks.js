@@ -1,6 +1,6 @@
 // The blocks of the custom pattern (part type "block"): DOM and playback. A block draws itself to fit its own box
 // (container query units in the CSS), and at rest shows its final state: that is what the editor and reduced motion see.
-import { ASSIGN_TIMING, LINEUP_ENTER_MS, PC_SLOT, castForSlot, cssColor, lineupCasts, lineupColumns, normalizePortraitUrl } from "./act-layout-core.js?v=690e95b2";
+import { ASSIGN_TIMING, LINEUP_ENTER_MS, PC_SLOT, bootLogLines, castForSlot, cssColor, lineupCasts, lineupColumns, normalizePortraitUrl } from "./act-layout-core.js?v=348572c6";
 
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);
@@ -47,8 +47,58 @@ function fillLineup(doc, body, part, context) {
   body.append(list);
 }
 
+// A terminal that logs the lines, with a bar that fills as they appear.
+function fillBootLog(doc, body, part, context) {
+  const boot = element(doc, "div", "act-boot");
+  boot.style.color = cssColor(part.props.color);
+  const log = element(doc, "div", "act-boot__log");
+  for (const line of bootLogLines(part, context)) log.append(element(doc, "p", "act-boot__line", line));
+  const bar = element(doc, "div", "act-boot__bar");
+  const fill = element(doc, "span", "act-boot__fill");
+  fill.style.background = cssColor(part.props.barColor);
+  bar.append(fill);
+  boot.append(log, bar);
+  body.append(boot);
+}
+
+function playBootLog(node, part, delayMs) {
+  const log = node.querySelector(".act-boot__log");
+  const fill = node.querySelector(".act-boot__fill");
+  if (!log || !fill) return;
+  const view = node.ownerDocument.defaultView;
+  // each line keeps its place while the letters not yet typed stay hidden
+  const lines = [...log.children].map(line => {
+    const chars = Array.from(line.textContent);
+    const typed = element(node.ownerDocument, "span", "act-text__typed");
+    const rest = element(node.ownerDocument, "span", "act-text__rest", line.textContent);
+    line.replaceChildren(typed, rest);
+    return { chars, typed, rest, line };
+  });
+  const total = lines.reduce((sum, item) => sum + item.chars.length, 0);
+  const start = view.performance.now() + delayMs;
+  const frame = now => {
+    if (!node.isConnected) return;
+    const progress = part.props.durationMs ? Math.min(1, Math.max(0, (now - start) / part.props.durationMs)) : 1;
+    let left = Math.floor(progress * total);
+    for (const item of lines) {
+      const shown = Math.min(left, item.chars.length);
+      left -= shown;
+      item.typed.textContent = item.chars.slice(0, shown).join("");
+      item.rest.textContent = item.chars.slice(shown).join("");
+      if (shown) log.scrollTop = Math.max(0, item.line.offsetTop + item.line.offsetHeight - log.clientHeight);
+    }
+    fill.style.width = `${progress * 100}%`;
+    if (progress < 1) view.requestAnimationFrame(frame);
+  };
+  frame(view.performance.now());
+}
+
 export function fillBlock(doc, body, part, context) {
   const props = part.props;
+  if (props.kind === "boot-log") {
+    fillBootLog(doc, body, part, context);
+    return;
+  }
   if (props.kind === "cast-lineup") {
     fillLineup(doc, body, part, context);
     return;
@@ -88,6 +138,10 @@ export function fillBlock(doc, body, part, context) {
 // SEARCHING → MATCH FOUND (the portrait) → the name → the style cards turn over. The timers stop mattering once the
 // screen is replaced: they only touch this block's own nodes.
 export function playBlock(node, part, { delayMs = 0, reducedMotion = false } = {}) {
+  if (part.props.kind === "boot-log") {
+    if (!reducedMotion) playBootLog(node, part, delayMs);
+    return;
+  }
   if (part.props.kind === "cast-lineup") {
     if (reducedMotion) return;
     node.querySelectorAll(".act-lineup__item").forEach((item, index) => {

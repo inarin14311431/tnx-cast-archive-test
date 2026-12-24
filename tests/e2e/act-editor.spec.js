@@ -34,7 +34,7 @@ test("each part type shows its categories and every control sits in one of them"
   // in the order of the palette
   const expected = { title: TEXT_CATEGORIES, text: TEXT_CATEGORIES, cast: PLAIN_CATEGORIES, image: PLAIN_CATEGORIES,
     decoration: PLAIN_CATEGORIES, badge: TEXT_CATEGORIES, quote: TEXT_CATEGORIES, shape: PLAIN_CATEGORIES, effect: PLAIN_CATEGORIES,
-    block: PLAIN_CATEGORIES, lineup: PLAIN_CATEGORIES };
+    block: PLAIN_CATEGORIES, lineup: PLAIN_CATEGORIES, bootLog: PLAIN_CATEGORIES };
   const labels = await page.locator("#act-palette button").allTextContents();
   expect(labels).toHaveLength(Object.keys(expected).length);
   for (const [index, type] of Object.keys(expected).entries()) {
@@ -97,7 +97,7 @@ test("casts are assigned in a dialog, and keys pressed there leave the canvas al
 
 test("a handout template is loaded, edited by step, and undone", async ({ page }) => {
   await openEditor(page);
-  await expect(page.locator("#act-template")).toBeHidden();
+  await expect(page.locator("#act-template")).toBeVisible();
   await page.locator("#act-tabs > button", { hasText: "ハンドアウト" }).click();
   await page.locator(".act-editor__modes button", { hasText: "カスタム" }).click();
   await page.locator("#act-template").selectOption("a");

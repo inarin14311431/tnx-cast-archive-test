@@ -141,3 +141,29 @@ test("the cast list shows as many casts as the act has, inside its box", async (
     }
   }
 });
+
+for (const id of ["a", "b"]) {
+  test(`the ${id} templates of every frame play through to the finale`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const layouts = Object.fromEntries(FRAMES.map(frame => [frame, TEMPLATES[frame].find(item => item.id === id).build()]));
+    await open(page, data({ customScenes: layouts }));
+    const advance = page.locator(".neotokyo-sequence__advance");
+    if (id === "b") await expect(screen(page, "loading").locator(".act-boot__line").first()).toContainText("handshake ... ok");
+    else await expect(screen(page, "loading")).toContainText("ACT FILE ACCESS");
+    await expect(screen(page, "title")).toContainText(showcaseData.actName, { timeout: 20_000 });
+    await advance.click();
+    await expect(screen(page, "trailer").locator(".act-part").first()).toBeVisible();
+    await advance.click();
+    for (let pc = 1; pc <= 3; pc += 1) {
+      await expect(advance).toHaveText(`ASSIGN // PC${pc}`);
+      await advance.click();
+      await advance.click();
+    }
+    await expect(screen(page, "ready").locator(".act-lineup__item")).toHaveCount(3);
+    await advance.click();
+    await expect(screen(page, "finale").locator(".act-lineup__item")).toHaveCount(3);
+    expect(errors).toEqual([]);
+  });
+}

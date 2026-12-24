@@ -1,7 +1,7 @@
 // The cast assignment of the standalone editor: reads the public casts and fills CAST1..6 (shown in a dialog).
 
-import { MAX_CAST_SLOTS, normalizeCastSlot } from "./act-layout-core.js?v=690e95b2";
-import { element } from "./act-editor-fields.js?v=6f2d1c06";
+import { MAX_CAST_SLOTS, normalizeCastSlot } from "./act-layout-core.js?v=348572c6";
+import { element } from "./act-editor-fields.js?v=35a0b0b3";
 import { supabase } from "./supabase-client.js";
 
 export function createCastAssignment({ casts, commit, fields }) {

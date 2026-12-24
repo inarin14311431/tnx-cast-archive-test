@@ -50,7 +50,9 @@ import {
   validateState,
   withSectionMode,
   handoutValues,
-  lineupColumns
+  lineupColumns,
+  bootLogLines,
+  textAnimDurationMs as animMs
 } from "../js/act-layout-core.js";
 import { TEMPLATES } from "../js/act-layout-templates.js";
 import { normalizeSceneSelection, resolveSceneComposition } from "../js/act-showcase-scenes.js";
@@ -821,5 +823,24 @@ test("cast-lineup: its own props, columns that suit the box, and templates for r
       const layout = normalizeLayout(JSON.parse(JSON.stringify(template.build())), frame, { allowImage: false });
       assert.equal(layout.parts.filter(item => item.props.kind === "cast-lineup").length, 1, `${frame} ${template.id}`);
     }
+  }
+});
+
+test("boot-log lines: automatic from the act, or its own with empty variables left out", () => {
+  const [auto] = normalizeLayout({ version: 1, parts: [{ type: "block", props: { kind: "boot-log" } }] }, "loading").parts;
+  const lines = bootLogLines(auto, { act: { title: "夜" }, casts: [{ name: "甲", title: "乙" }] });
+  assert.equal(lines[0], "handshake ... ok");
+  assert.ok(lines.includes("act: 夜"));
+  assert.equal("accentColor" in auto.props, false);
+  const [own] = normalizeLayout({ version: 1, parts: [{ type: "block", props: { kind: "boot-log", lines: "go {{act.title}}\nrl {{act.ruler}}" } }] }, "loading").parts;
+  assert.deepEqual(bootLogLines(own, { act: { title: "夜" }, casts: [] }), ["go 夜"]);
+});
+
+test("a typewriter text can be capped, and every frame has two usable templates", () => {
+  const [text] = normalizeLayout({ version: 1, parts: [{ type: "text", props: { text: "あ".repeat(100), typewriter: true, typeCharMs: 500, typeMaxMs: 2000 } }] }, "trailer").parts;
+  assert.equal(animMs(text, { casts: [] }), 2000);
+  for (const frame of SCENE_FRAMES) {
+    assert.equal(TEMPLATES[frame]?.length, 2, frame);
+    for (const template of TEMPLATES[frame]) normalizeLayout(JSON.parse(JSON.stringify(template.build())), frame, { allowImage: false });
   }
 });

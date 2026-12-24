@@ -42,19 +42,20 @@ import {
   validateState,
   withSectionMode,
   BLOCK_KINDS,
+  bootLogLines,
   lineupCasts,
   handoutValues,
   partPhase
-} from "./act-layout-core.js?v=690e95b2";
-import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=676d9c3a";
+} from "./act-layout-core.js?v=348572c6";
+import { playLayoutPreview, renderLayout } from "./act-layout-render.js?v=aa33f266";
 import { SCENE_FRAMES } from "./act-showcase-scenes.js?v=a4f64116";
-import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=946d0598";
+import { SCENE_FRAME_LABELS, patternLabel } from "./showcase-scene-selector.js?v=911b2ec2";
 import { supabase } from "./supabase-client.js";
-import { TEMPLATES } from "./act-layout-templates.js?v=1ff409b7";
-import { animationLength } from "./act-showcase-custom.js?v=a90ae1c2";
-import { createCastAssignment } from "./act-editor-casts.js?v=23eaf62d";
-import { createFields, element } from "./act-editor-fields.js?v=6f2d1c06";
-import { DECORATION_LABELS, createPropsPanel } from "./act-editor-props.js?v=746dcb4d";
+import { TEMPLATES } from "./act-layout-templates.js?v=fc748315";
+import { animationLength } from "./act-showcase-custom.js?v=19f0f6fd";
+import { createCastAssignment } from "./act-editor-casts.js?v=f1ee9d17";
+import { createFields, element } from "./act-editor-fields.js?v=35a0b0b3";
+import { DECORATION_LABELS, createPropsPanel } from "./act-editor-props.js?v=a0c31443";
 import { uploadManualImage, validateManualImage } from "./showcase-manual-image.js?v=775d7987";
 
 const STORAGE_KEY = "tnx-act-layout-editor-v1";
@@ -250,7 +251,9 @@ function layerLabel(part) {
   const kindLabel = part.type === "block" && BLOCK_KINDS.find(([kind]) => kind === part.props.kind)?.[1];
   const base = `${step}${kindLabel || PART_TYPES[part.type].label}`;
   let detail = "";
-  if (part.type === "block" && part.props.kind === "cast-lineup") {
+  if (part.type === "block" && part.props.kind === "boot-log") {
+    detail = `${bootLogLines(part, context()).length}行`;
+  } else if (part.type === "block" && part.props.kind === "cast-lineup") {
     detail = `${lineupCasts(context()).length}人`;
   } else if (part.type === "cast" || part.type === "block") {
     const cast = context().casts[part.props.slot - 1];
@@ -398,6 +401,7 @@ function addPart(type, kind) {
   const part = createPart(type, { x: offset, y: offset, props: kind ? { kind } : {} });
   // the list of casts is a wide band
   if (kind === "cast-lineup") Object.assign(part, { x: 60, y: 200, w: 1160, h: 440 });
+  if (kind === "boot-log") Object.assign(part, { x: 140, y: 90, w: 1000, h: 540 });
   // "the current PC" only exists in the handout-assign frame
   if (kind === "assign-reveal" && currentFrame !== "handout-assign") part.props.slot = 1;
   if (type === "cast") {

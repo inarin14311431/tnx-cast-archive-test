@@ -445,12 +445,15 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
 - 演出ブロック `block`: `props.kind` で中身を決める。`assign-reveal`(SEARCHING → MATCH FOUND → 肖像と名前 →
   スタイルカードがめくれる。`slot`(既定 `"pc"`)、`accentColor`、`searchMs`(0〜5000)、`showStyleCards`、`showPlayer`)と、
   `cast-lineup`(割り当てのあるキャストを人数に合わせて並べる。`look`(`card` `circle`)、`accentColor`、`showName`、
-  `showStyle`、`showPlayer`、`staggerMs`(0〜2000))。
+  `showStyle`、`showPlayer`、`staggerMs`(0〜2000))、`boot-log`(行が順に打たれ、バーが伸びる。`lines`(空なら B の起動ログと
+  同じ内容。変数が空の行は出さない)、`durationMs`(0〜15000)、`color`、`barColor`)。
   自分の枠の大きさに合わせて描く(`js/act-layout-blocks.js`)。上限10には数え、キャスト6には数えない。未知の `kind` は
   レイアウトごと使えない。
 - 2段目 `part.phase: 2`(省略は1段目。`handout-assign` だけ、他の枠では捨てる): 2段目のパーツは `ASSIGN // PCn`
   ボタンの後に現れ、遅延は押した時点から数える。2段目に出すものがない PC では、ボタンを出さない。
-- ひな形は `js/act-layout-templates.js`(`handout-assign` `ready` `finale` の A風・B風)。
+- ひな形は `js/act-layout-templates.js`(6枠すべての A風・B風)。
+- 文字パーツの追加項目: `cursor`(点滅するカーソル)、`typeMaxMs`(1文字ずつ表示の上限 500〜30000ms)。`textAnim` の
+  `converge`(字間が締まる)、ループの `sheen`(光が横切る)。縦書きの1文字ずつ表示は横に追従する。
 - 古い版は `block` を含むレイアウトを読めず、その枠は `a` になる。`phase` は無視し、追加した `{{pc.*}}` は書いたまま出る。
 - 変数(`FRAME_VARIABLES`)。値は `createVariableContext(model, { frame, pcIndex })` がアクト紹介の model から作る。
   その枠で使えない変数と未知の変数は、書いたまま残す。置換結果は `textContent` で使う(HTMLにしない)。
