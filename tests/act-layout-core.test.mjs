@@ -146,7 +146,7 @@ test("canAddPart stops at the total and cast limits with a reason", () => {
     Array.from({ length: MAX_PARTS }, () => createPart("text"))
   );
   assert.equal(canAddPart(full, "text").ok, false);
-  assert.match(canAddPart(full, "text").reason, /10個まで/);
+  assert.match(canAddPart(full, "text").reason, /30個まで/);
 
   const castFull = createLayout(
     Array.from({ length: MAX_CAST_PARTS }, () => createPart("cast"))
@@ -836,11 +836,25 @@ test("boot-log lines: automatic from the act, or its own with empty variables le
   assert.deepEqual(bootLogLines(own, { act: { title: "夜" }, casts: [] }), ["go 夜"]);
 });
 
-test("a typewriter text can be capped, and every frame has two usable templates", () => {
+test("a typewriter text can be capped, and every frame has three usable templates", () => {
   const [text] = normalizeLayout({ version: 1, parts: [{ type: "text", props: { text: "あ".repeat(100), typewriter: true, typeCharMs: 500, typeMaxMs: 2000 } }] }, "trailer").parts;
   assert.equal(animMs(text, { casts: [] }), 2000);
   for (const frame of SCENE_FRAMES) {
-    assert.equal(TEMPLATES[frame]?.length, 2, frame);
+    assert.equal(TEMPLATES[frame]?.length, 3, frame);
     for (const template of TEMPLATES[frame]) normalizeLayout(JSON.parse(JSON.stringify(template.build())), frame, { allowImage: false });
   }
+});
+
+test("serif, the cinema look and thin rectangles survive; defaults are not stored", () => {
+  const layout = normalizeLayout({ version: 1, parts: [
+    { type: "text", props: { text: "a", font: "serif" } },
+    { type: "text", props: { text: "b", font: "gothic" } },
+    { type: "block", props: { kind: "assign-reveal", look: "cinema" } },
+    { type: "shape", w: 200, h: 1, props: { shape: "rectangle" } }
+  ] }, "handout-assign");
+  const [serifText, plain, assign, line] = layout.parts;
+  assert.equal(serifText.props.font, "serif");
+  assert.equal("font" in plain.props, false);
+  assert.equal(assign.props.look, "cinema");
+  assert.equal(line.h, 1);
 });

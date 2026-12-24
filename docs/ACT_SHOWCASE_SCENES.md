@@ -397,7 +397,7 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
 - 保存先: `showcase_data.customScenes[frame]`(`frame` は `SCENE_FRAMES` の6つ)。値はレイアウト
   `{ version: 1, canvas: { width: 1280, height: 720, background: { kind: "color", value } }, parts: [...] }`。
 - 読み出し: `resolveCustomScene(showcaseData, frame)`。使えなければ `null`(呼び出し側で `a` にする)。
-  使えないもの: データなし、version違い、parts が配列でない・空、未知の種別、上限超過(パーツ10・キャスト6)、`image` パーツを含む、
+  使えないもの: データなし、version違い、parts が配列でない・空、未知の種別、上限超過(パーツ30・キャスト6)、`image` パーツを含む、
   背景が `image`(下記)。パーツ内の値の誤りは、丸めるか既定値にする。欠けた新しい `props` は既定値になる(旧JSONはそのまま読める)。
 - 色: `"theme:<key>"`(テーマ追従。新規パーツの既定)または `"#rrggbb"`(固定)。`<key>` は `PALETTE_KEYS`。
   描画時は `cssColor` で `var(--act-<key>)` にする(表示側がこの変数を定義する)。
@@ -407,7 +407,7 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
   `{ kind: "image", imageUrl, blur, overlay, value }`(`imageUrl` は http(s) のみ、`blur` 0〜40、`overlay` は暗転の不透明度0〜1、
   `value` は画像の下地の色)。背景画像は `image` パーツと同じ「入力したURL」なので、`allowImage: false`(公開再生・生成画面・
   JSON受け渡し)ではレイアウトごと使えない。単体エディタでのみ使え、埋め込みエディタでは選べない。
-- パーツは10種(`title` `text` `cast` `image` `decoration` `badge` `quote` `shape` `effect` `block`)。上限は合計10・キャスト6のまま
+- パーツは10種(`title` `text` `cast` `image` `decoration` `badge` `quote` `shape` `effect` `block`)。上限は合計30・キャスト6
   (`shape` も10に含む)。`shape` は `props.shape`(`triangle` `parallelogram` `arrow` `star` `hexagon`)を clip-path で描く図形で、
   `color` / `opacity` を持つ。
 - 全パーツ共通の `props`: `clip`(`none` `diagonal` `circle` `hexagon` `corner-cut` `fade-bottom` `fade-right`。
@@ -451,7 +451,8 @@ CSSの層の一覧・重複・死んだ宣言、JSの読み込み順・MutationO
   レイアウトごと使えない。
 - 2段目 `part.phase: 2`(省略は1段目。`handout-assign` だけ、他の枠では捨てる): 2段目のパーツは `ASSIGN // PCn`
   ボタンの後に現れ、遅延は押した時点から数える。2段目に出すものがない PC では、ボタンを出さない。
-- ひな形は `js/act-layout-templates.js`(6枠すべての A風・B風)。
+- ひな形は `js/act-layout-templates.js`(6枠すべての A風・B風・C「映画の予告編」)。C はテーマの色を使わない(固定の配色。`audit:colors` の基準値に登録)。
+- 文字の `font: "serif"`(明朝)、割り当て公開・キャスト一覧の `look: "cinema"`、図形 `rectangle`(最小 1px、線にも使う)。
 - 文字パーツの追加項目: `cursor`(点滅するカーソル)、`typeMaxMs`(1文字ずつ表示の上限 500〜30000ms)。`textAnim` の
   `converge`(字間が締まる)、ループの `sheen`(光が横切る)。縦書きの1文字ずつ表示は横に追従する。
 - 古い版は `block` を含むレイアウトを読めず、その枠は `a` になる。`phase` は無視し、追加した `{{pc.*}}` は書いたまま出る。
