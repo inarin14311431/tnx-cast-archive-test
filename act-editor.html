@@ -11,12 +11,15 @@
   <link rel="modulepreload" href="./js/showcase-generator-summary.js?v=5485bc1c">
   <link rel="modulepreload" href="./js/supabase-client.js">
   <link rel="modulepreload" href="./js/vendor/supabase-js.js">
+  <link rel="modulepreload" href="./js/act-editor-casts.js?v=2cd435cc">
+  <link rel="modulepreload" href="./js/act-editor-fields.js?v=e7ea0f94">
+  <link rel="modulepreload" href="./js/act-editor-props.js?v=25bd030d">
   <link rel="modulepreload" href="./js/showcase-manual-image.js?v=775d7987">
   <!-- modulepreload:end -->
   <script src="./js/theme-registry.js?v=febb3220"></script>
   <script src="./js/css-next-theme.js?v=3676f0d6"></script>
   <script src="./js/theme-scope.js?v=c1b12636"></script>
-  <link rel="stylesheet" href="./css-next/pages/act-editor-entry.css?v=129e5071" data-css-system="next">
+  <link rel="stylesheet" href="./css-next/pages/act-editor-entry.css?v=d712fb51" data-css-system="next">
   <link rel="stylesheet" href="./css-next/themes/index.css?v=e622f2d5" data-theme-system="1">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -33,6 +36,7 @@
       <button type="button" id="act-undo">↩ 戻す</button>
       <button type="button" id="act-redo">↪ 進む</button>
       <button type="button" id="act-play">▶ プレビュー再生</button>
+      <button class="act-editor__standalone" type="button" id="act-casts-open">キャスト割り当て</button>
       <button class="act-editor__standalone" type="button" id="act-export">JSON書き出し</button>
       <button class="act-editor__standalone" type="button" id="act-import">JSON読み込み</button>
       <button class="act-editor__standalone" type="button" id="act-download">JSON保存</button>
@@ -59,7 +63,7 @@
         <p class="act-editor__note" id="act-limit-note"></p>
         <h3>レイヤー（前面→背面）</h3>
         <div id="act-layers"></div>
-        <p class="act-editor__note">操作: ドラッグ移動（<span class="act-editor__kbd">Alt</span>でスナップ無効）／右下ハンドルでリサイズ／<span class="act-editor__kbd">矢印</span>1px・<span class="act-editor__kbd">Shift+矢印</span>10px／<span class="act-editor__kbd">Ctrl+D</span>複製／<span class="act-editor__kbd">Delete</span>削除／<span class="act-editor__kbd">Ctrl+Z</span>戻す・<span class="act-editor__kbd">Ctrl+Shift+Z</span>進む</p>
+        <details class="act-editor__help"><summary>操作方法</summary><p class="act-editor__note">ドラッグ移動（<span class="act-editor__kbd">Alt</span>でスナップ無効）／右下ハンドルでリサイズ／<span class="act-editor__kbd">矢印</span>1px・<span class="act-editor__kbd">Shift+矢印</span>10px／<span class="act-editor__kbd">Ctrl+D</span>複製／<span class="act-editor__kbd">Delete</span>削除／<span class="act-editor__kbd">Ctrl+Z</span>戻す・<span class="act-editor__kbd">Ctrl+Shift+Z</span>進む</p></details>
       </section>
 
       <section class="act-editor__stage-wrap" id="act-stage-wrap" aria-label="キャンバス">
@@ -72,16 +76,22 @@
       <aside class="act-editor__panel" aria-label="プロパティ">
         <h3>プロパティ</h3>
         <div id="act-props"><p class="act-editor__note">パーツを選んでください。</p></div>
-        <div class="act-editor__standalone">
-          <h3>キャスト枠の割り当て</h3>
-          <div id="act-cast-slots"></div>
-          <h3>JSON</h3>
+        <details class="act-editor__standalone act-editor__json-box" id="act-json-box">
+          <summary>JSON</summary>
           <textarea class="act-editor__json" id="act-json" spellcheck="false" placeholder="書き出し／読み込み用JSON"></textarea>
-        </div>
+        </details>
         <p class="act-editor__note" id="act-msg" role="status"></p>
       </aside>
     </main>
+
+    <dialog class="act-editor__dialog" id="act-cast-dialog" aria-labelledby="act-cast-dialog-title">
+      <div class="act-editor__dialog-head">
+        <h3 id="act-cast-dialog-title">キャスト枠の割り当て</h3>
+        <button type="button" id="act-cast-close">閉じる</button>
+      </div>
+      <div id="act-cast-slots"></div>
+    </dialog>
   </div>
-  <script type="module" src="./js/act-editor.js?v=9c6cebab"></script>
+  <script type="module" src="./js/act-editor.js?v=08ff6e1e"></script>
 </body>
 </html>
