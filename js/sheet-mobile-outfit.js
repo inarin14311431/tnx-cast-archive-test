@@ -17,6 +17,7 @@ import {
   ensureOutfitToolbar,
   renderOutfitCards
 } from "./sheet-mobile-outfit-ui.js?v=b61e7666";
+import { isLeaveConfirmed } from "./leave-guard.js?v=f45217ba";
 
 const $ = selector => document.querySelector(selector);
 
@@ -287,7 +288,7 @@ function bindEvents() {
     if (hasChanges()) event.detail.add(flush());
   });
   window.addEventListener("beforeunload", event => {
-    if (!hasChanges()) return;
+    if (!hasChanges() || isLeaveConfirmed()) return;
     event.preventDefault();
     event.returnValue = "";
   });

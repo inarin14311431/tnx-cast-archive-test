@@ -112,19 +112,37 @@ async function loadCharacters() {
   }
 }
 
-async function queryPublicCharacters() {
-  const result = await supabase
+const PUBLIC_CHARACTER_PAGE_SIZE = 500;
+
+// PostgREST silently caps an unbounded select (default 1000 rows), which would drop
+// older public casts from the list and search without any error. Fetch explicit
+// ranges until a short page arrives so every public cast is loaded.
+async function queryPublicCharactersPage(columns, from) {
+  return supabase
     .from("characters")
-    .select(FULL_CHARACTER_COLUMNS)
+    .select(columns)
     .eq("visibility", "public")
-    .order("updated_at", { ascending: false });
+    .order("updated_at", { ascending: false })
+    .order("id", { ascending: true })
+    .range(from, from + PUBLIC_CHARACTER_PAGE_SIZE - 1);
+}
+
+async function queryAllPublicCharacters(columns) {
+  const rows = [];
+  for (let from = 0; ; from += PUBLIC_CHARACTER_PAGE_SIZE) {
+    const result = await queryPublicCharactersPage(columns, from);
+    if (result.error) return result;
+    rows.push(...(result.data ?? []));
+    if ((result.data ?? []).length < PUBLIC_CHARACTER_PAGE_SIZE) break;
+  }
+  return { data: rows, error: null };
+}
+
+async function queryPublicCharacters() {
+  const result = await queryAllPublicCharacters(FULL_CHARACTER_COLUMNS);
   if (result.error && isMissingColumnError(result.error)) {
     console.warn("Optional character columns are unavailable. Retrying with the compatible column set.", result.error);
-    return supabase
-      .from("characters")
-      .select(FALLBACK_CHARACTER_COLUMNS)
-      .eq("visibility", "public")
-      .order("updated_at", { ascending: false });
+    return queryAllPublicCharacters(FALLBACK_CHARACTER_COLUMNS);
   }
   return result;
 }

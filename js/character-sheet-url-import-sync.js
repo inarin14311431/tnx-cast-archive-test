@@ -74,7 +74,7 @@ function handleImportStart(event) {
 
 if (typeof document !== "undefined") {
   document.addEventListener("click", handleImportStart);
-  import("./sheet-character-sheet-compare.js?v=03738989").catch(error => {
+  import("./sheet-character-sheet-compare.js?v=b3b8a82b").catch(error => {
     console.error("character sheet comparison could not be initialized", error);
   });
 }

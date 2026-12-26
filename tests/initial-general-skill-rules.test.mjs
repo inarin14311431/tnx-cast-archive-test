@@ -37,7 +37,7 @@ test("mobile editor loads the same initial-skill rule", async () => {
 test("PC save payload canonicalizes invalid legacy initial-skill rows", async () => {
   const source = await read("js/sheet-save-payload.js");
   assert.match(source, /initialGeneralSkillSuit/);
-  assert.match(source, /level: Math\.max\(1, Number\(item\.level \|\| 0\)\)/);
+  assert.match(source, /level: Math\.min\(ABILITY_VALUE_MAX, Math\.max\(1, Number\(item\.level \|\| 0\)\)\)/);
   assert.match(source, /\[requiredSuit\]: true/);
 });
 

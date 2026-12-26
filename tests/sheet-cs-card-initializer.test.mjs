@@ -15,7 +15,7 @@ test("sheet CS card uses an explicit idempotent initializer", () => {
 test("sheet CS card preserves its existing calculation and synchronization hooks", async () => {
   // The formula lives in the shared, DOM-free helper; the PC card feeds it the same inputs as before.
   const helper = await readFile(new URL("../js/sheet-ability-calculation.js", import.meta.url), "utf8");
-  assert.match(helper, /Math\.floor\(\(toInteger\(reason\) \+ toInteger\(passion\) \+ toInteger\(life\)\) \/ 2\)/);
+  assert.match(helper, /Math\.floor\(\(clampInteger\(reason, -ABILITY_VALUE_MAX, ABILITY_VALUE_MAX\)/);
   assert.match(helper, /Math\.max\(0, base \+ normalizedModifier\)/);
   assert.match(helper, /storedBase: final - normalizedModifier/);
   assertVersionedMatch(source, /import \{ calculateCombatSpeed \} from "\.\/sheet-ability-calculation\.js\?v=VERSION";/);

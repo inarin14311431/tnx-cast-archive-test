@@ -1,7 +1,7 @@
 import { requestCharacterSheetSource } from "./character-sheet-source.js?v=66e591d6";
 import { supabase } from "./supabase-client.js";
 import { loadSheetBundle } from "./sheet-load-persistence.js?v=dfe1a8b3";
-import { buildSkillSavePayloads, buildOutfitSavePayloads } from "./sheet-save-payload.js?v=4bbb2abe";
+import { buildSkillSavePayloads, buildOutfitSavePayloads } from "./sheet-save-payload.js?v=c8bb283e";
 import { getSheetSaveState, focusSheetSaveButton } from "./sheet-save-state.js?v=bf537791";
 import { normalizeCharacterSheetUrl } from "./character-sheet-url.js?v=9b3404e3";
 import { compareCharacterSheetPayload, normalizeCharacterSheetPayload } from "./character-sheet-compare-service.js?v=d3ff58b4";

@@ -1,6 +1,7 @@
 import { supabase } from "./supabase-client.js";
 import { getMobileEditorContext } from "./sheet-mobile-runtime.js?v=7e020e46";
 import { escapeHtml as esc } from "./dom-escape.js?v=46402d5f";
+import { isLeaveConfirmed } from "./leave-guard.js?v=f45217ba";
 
 const $ = s => document.querySelector(s);
 
@@ -491,7 +492,7 @@ function bind() {
   });
   document.addEventListener("tnx:mobile-skills-saved", () => loadSkills());
   window.addEventListener("beforeunload", event => {
-    if (!hasChanges()) return;
+    if (!hasChanges() || isLeaveConfirmed()) return;
     event.preventDefault();
     event.returnValue = "";
   });

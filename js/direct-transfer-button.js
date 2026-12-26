@@ -106,7 +106,7 @@
     });
     observationRoots().forEach(root => observer.observe(root, { childList: true, subtree: true }));
 
-    import("./transfer-tsv-export.js?v=ea37be54").catch(error => {
+    import("./transfer-tsv-export.js?v=f3f170ae").catch(error => {
       console.error("bookmarklet transfer adapter failed to load", error);
     });
   }

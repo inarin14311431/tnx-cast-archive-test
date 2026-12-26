@@ -4,6 +4,7 @@ import { moveAdjacentRow } from "./sheet-row-collection-state.js?v=d2cacff3";
 import { GENERAL_MOBILE_ORDER, MUTABLE_GENERAL_PREFIXES } from "./general-skill-catalog.js?v=4bae7101";
 import { normalizeStyleSkillRow } from "./sheet-mobile-style-normalizer.js?v=692d1f2e";
 import { escapeHtml as esc } from "./dom-escape.js?v=46402d5f";
+import { isLeaveConfirmed } from "./leave-guard.js?v=f45217ba";
 
 const $ = selector => document.querySelector(selector);
 
@@ -638,7 +639,7 @@ function bind() {
     if (hasChanges()) event.detail.add(flush());
   });
   window.addEventListener("beforeunload", event => {
-    if (!hasChanges()) return;
+    if (!hasChanges() || isLeaveConfirmed()) return;
     event.preventDefault();
     event.returnValue = "";
   });
